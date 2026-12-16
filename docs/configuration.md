@@ -1,7 +1,7 @@
 # Configuration
 
 How the vl-itree scripts are configured: which file holds what, how the
-runtime `.env` is built, development mode, and the shared script constants.
+runtime `.env` is built, and the shared script constants.
 
 Back to the [README](../README.md).
 
@@ -13,9 +13,9 @@ Back to the [README](../README.md).
 | `run-itree-dump.sh` | yes | Backup ([backup-restore.md](backup-restore.md)) |
 | `lib/itree-config.sh` | yes | **All script constants** (see [Script constants](#script-constants)) |
 | `lib/itree-common.sh` | yes | Shared shell functions; loads `lib/itree-config.sh` |
-| `docker/docker-compose.yml` | yes | Compose recipe (based on official 1.7.3, hardened) |
+| `docker/docker-compose.yml` | yes | Compose recipe (based on official 1.7.6, hardened) |
 | `docker/docker-compose.tls-owner.yml` | yes | Overlay that mounts an owner certificate read-only |
-| `docker/Caddyfile` | yes | Official 1.7.3 Caddyfile with marked local TLS and redirect changes |
+| `docker/Caddyfile` | yes | Official 1.7.6 Caddyfile with marked local TLS and redirect changes |
 | `docker/env.template` | yes | Deployment defaults (no secrets) and placeholders |
 | `docker/versions.env` | yes | Pinned images (tag and digest) |
 | `.env.local.example` | yes | Example of the local secrets file |
@@ -90,13 +90,7 @@ cached there, otherwise it pulls them by digest and caches them. Then it
 starts the stack. Unknown commands are rejected; they never fall through to
 `up`.
 
-## Development mode
-
-`up --dev` and `check --dev` skip the password checks and print a warning.
-They force `INVENTREE_BIND_ADDR` to `127.0.0.1` (`ITREE_LOOPBACK_ADDR`), and
-replace a non-loopback `INVENTREE_SITE_URL` with
-`http://localhost:<INVENTREE_HTTP_PORT>`. They use the same
-`inventree-volume/`. Never use `--dev` for the working instance.
+See [Development mode](development.md#development-mode) for the `--dev` commands.
 
 ## Script constants
 

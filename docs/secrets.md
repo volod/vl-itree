@@ -33,7 +33,7 @@ Before any container starts, `up` refuses to continue when
 
 `INVENTREE_ADMIN_USER`, `INVENTREE_ADMIN_EMAIL` and `INVENTREE_ADMIN_PASSWORD`
 must be set together. `--dev` turns these checks into warnings
-([configuration.md](configuration.md#development-mode)). The limits are
+([Development mode](development.md#development-mode)). The limits are
 defined in `lib/itree-config.sh`.
 
 ## Database password rotation

@@ -37,7 +37,7 @@ to this host on the clients (DNS or `/etc/hosts`).
 
 ## Host, origin and cookie settings
 
-`INVENTREE_SITE_URL` drives Caddy's site address. In InvenTree 1.7.3 it also
+`INVENTREE_SITE_URL` drives Caddy's site address. In InvenTree 1.7.6 it also
 drives `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` and the allowed CORS origins.
 The launcher also sets:
 - `INVENTREE_ALLOWED_HOSTS=<site host>,127.0.0.1`. The `config.yaml` that
@@ -108,7 +108,7 @@ root and every client has to import it again.
 
 ## Vendored Caddyfile
 
-`docker/Caddyfile` is the official InvenTree 1.7.3 Caddyfile. Local changes
+`docker/Caddyfile` is the official InvenTree 1.7.6 Caddyfile. Local changes
 sit between `# vl-itree: begin` and `# vl-itree: end` markers:
 - listen ports;
 - TLS snippets per mode;
