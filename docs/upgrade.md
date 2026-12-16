@@ -1,7 +1,7 @@
 # Upgrade
 
 How to change the pinned InvenTree version safely, the PostgreSQL major
-version policy, the release-note items from 1.0.7 to 1.7.3, and the one-time
+version policy, the release-note items from 1.0.7 to 1.7.6, and the one-time
 migration of the existing instance.
 
 Back to the [README](../README.md).
@@ -15,7 +15,7 @@ offline backup**:
 1. `bash run-itree-dump.sh --offline --no-restart`, then copy the backup off
    the machine ([backup-restore.md](backup-restore.md)).
 2. Change `INVENTREE_TAG` and `INVENTREE_DIGEST` in `docker/versions.env`,
-   and the [Pinned images](../README.md#pinned-images) table in the README.
+   and the [Pinned images](pinned-images.md) table.
    Take the tag from the `inventree/InvenTree` GitHub release (not a
    pre-release), and the digest from Docker Hub for that exact tag. Never use
    `stable` or `latest`. Read the release notes between the two versions,
@@ -31,21 +31,21 @@ offline backup**:
    ```bash
    curl --cacert inventree-root-ca.crt -s https://inventree.lan:8443/api/ | python3 -m json.tool | grep -E '"(version|apiVersion)"'
    ```
-   Expect `"version": "1.7.3"` and the matching `apiVersion`. Then log in
+   Expect `"version": "1.7.6"` and `"apiVersion": 570`. Then log in
    through the web UI and check the owner's usual workflows.
 5. Keep the backup until the owner's checks pass. To roll back, restore that
    backup with the previous pin.
 
 ## PostgreSQL major upgrade
 
-The PostgreSQL major version stays at 17; the official 1.7.3 recipe also
+The PostgreSQL major version stays at 17; the official 1.7.6 recipe also
 uses 17. A future major change (for example to 18) cannot reuse the data
 directory. It needs a dump with the old major, a fresh data directory with
 the new major, and a restore
 ([backup-restore.md](backup-restore.md#restore), steps 2 to 5). Treat it as
 its own change; never bump the major together with an InvenTree upgrade.
 
-## Release notes from 1.0.7 to 1.7.3: manual steps
+## Release notes from 1.0.7 to 1.7.6: manual steps
 
 The deployed version could not be read on the build host (no container or
 cached image there). The previous `docker-compose.yml` is identical to the
@@ -76,8 +76,14 @@ Items that need action or attention:
   1.7.0: generic status, parameters, tags filters, unified metadata
   endpoints, supplier parts, removal of image download, barcode scan API,
   duplication API, optional field permissions, FSM states, renamed filters,
-  notes. Review existing API integrations against the 1.7.3 API schema
+  notes. Review existing API integrations against the 1.7.6 API schema
   before relying on them.
+- **1.7.4 to 1.7.6**: bug-fix releases with no manual steps. They add no
+  database migration, keep API version 570, and leave the compose recipe,
+  `.env` template, Caddyfile and Django settings unchanged. 1.7.4 lets a user
+  with only the `view` role read model metadata (KN binding reads). 1.7.5 fixes
+  the URL in magic-link emails (security patch). 1.7.6 adds permission checks
+  for custom exporters.
 - **Plugins**: if `INVENTREE_PLUGINS_ENABLED=True` loads custom plugins
   (`plugins.txt`, `plugins/`), check that they support 1.7.x (plugin tables
   moved in 1.3.0; frontend plugin library updated in 1.7.0).
@@ -101,7 +107,7 @@ start. Move to this version in this order:
    `INVENTREE_DB_PASSWORD` as the placeholder.
 4. `bash run-itree.sh rotate-db-password`. It sets a strong password in the
    database and in `.env.local` ([secrets.md](secrets.md#database-password-rotation)).
-5. `bash run-itree.sh up`. This deploys 1.7.3 and runs migrations. Then
+5. `bash run-itree.sh up`. This deploys 1.7.6 and runs migrations. Then
    follow [Upgrade procedure](#upgrade-procedure), steps 4 and 5.
 6. In `internal` mode: `bash run-itree.sh export-ca`, and distribute the root
    ([network-tls.md](network-tls.md#client-trust)).

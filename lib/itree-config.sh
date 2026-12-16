@@ -46,7 +46,7 @@ ITREE_LOCAL_EXAMPLE_FILE="$project_root/.env.local.example"
 
 # Upstream source of docker/Caddyfile. Removing the "vl-itree: begin/end"
 # blocks from docker/Caddyfile must give a file with this sha256.
-ITREE_CADDYFILE_UPSTREAM_TAG="1.7.3"
+ITREE_CADDYFILE_UPSTREAM_TAG="1.7.6"
 ITREE_CADDYFILE_UPSTREAM_SHA256="df6ca810f79b328ad47f451035450fbac261e5b0298c7e1b06b2027f316b2544"
 
 # ---------------------------------------------------------------------------

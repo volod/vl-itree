@@ -1,7 +1,7 @@
 # vl-itree: begin
 # Vendored from the official InvenTree repository:
-#   https://github.com/inventree/InvenTree/blob/1.7.3/contrib/container/Caddyfile
-#   tag 1.7.3, upstream sha256 df6ca810f79b328ad47f451035450fbac261e5b0298c7e1b06b2027f316b2544
+#   https://github.com/inventree/InvenTree/blob/1.7.6/contrib/container/Caddyfile
+#   tag 1.7.6 (unchanged since 1.7.3), upstream sha256 df6ca810f79b328ad47f451035450fbac261e5b0298c7e1b06b2027f316b2544
 #
 # Local changes are wrapped in "vl-itree: begin" / "vl-itree: end" markers.
 # Removing every marked block (markers included) yields the upstream file

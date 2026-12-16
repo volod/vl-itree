@@ -43,7 +43,7 @@ shell history or in a file. Use the admin account only for administration.
 Turn on MFA for it (user settings > Security); InvenTree recommends MFA for
 staff and superuser accounts. KN never uses the admin account.
 
-Reference: [InvenTree 1.7.3 admin documentation](https://github.com/inventree/InvenTree/blob/1.7.3/docs/docs/settings/admin.md).
+Reference: [InvenTree 1.7.6 admin documentation](https://github.com/inventree/InvenTree/blob/1.7.6/docs/docs/settings/admin.md).
 
 ## Create the KN user and token
 

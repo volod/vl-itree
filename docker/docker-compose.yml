@@ -1,7 +1,7 @@
 # Docker compose recipe for the vl-itree InvenTree deployment.
 #
-# Based on the official recipe at InvenTree tag 1.7.3:
-#   https://github.com/inventree/InvenTree/blob/1.7.3/contrib/container/docker-compose.yml
+# Based on the official recipe at InvenTree tag 1.7.6 (unchanged since 1.7.3):
+#   https://github.com/inventree/InvenTree/blob/1.7.6/contrib/container/docker-compose.yml
 #
 # Containers:
 # - PostgreSQL as the database backend
