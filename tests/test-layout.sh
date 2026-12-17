@@ -129,4 +129,33 @@ else
   show "$out"
 fi
 
+echo "== Docker shim of the tests =="
+# Only "compose version" and "compose config" may reach Docker; every other
+# call, also one that carries the word "config" elsewhere, is refused before
+# it reaches a real stack of this host.
+leaked=""
+for call in "ps" "volume rm config" "compose down --volumes config" \
+  "compose exec inventree-db config" "compose -f config up -d" \
+  "compose --env-file config rm -f" "compose -p config down" "compose" "compose --profile"; do
+  # shellcheck disable=SC2086  # each call is a word list on purpose
+  if PATH="$work/bin:$PATH" docker $call >/dev/null 2>&1; then
+    leaked="$leaked [$call]"
+  elif [ "$?" -ne 99 ]; then
+    leaked="$leaked [$call: not refused by the shim]"
+  fi
+done
+if [ -z "$leaked" ]; then
+  ok "the docker shim refuses every call but compose version and compose config"
+else
+  ko "the docker shim let calls through:$leaked"
+fi
+if [ "$have_compose" = true ]; then
+  if PATH="$work/bin:$PATH" docker compose -f "$copy/docker/docker-compose.yml" config --services >/dev/null 2>&1 \
+    || [ "$?" -ne 99 ]; then
+    ok "the docker shim passes compose config with global options"
+  else
+    ko "the docker shim refused compose config"
+  fi
+fi
+
 finish

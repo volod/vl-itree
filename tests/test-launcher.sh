@@ -140,6 +140,16 @@ case " $server_env " in
   *) ko "server environment: $server_env" ;;
 esac
 
+# A missing data directory (an unmounted disk) stops the stack instead of
+# starting it empty somewhere else.
+creatable="$(compose_json | creatable_mounts)"
+if [ -z "$creatable" ]; then
+  ok "every mount is a bind mount that Docker never creates (create_host_path: false)"
+else
+  ko "mounts whose missing source Docker would create:"
+  show "$creatable"
+fi
+
 # Garbage: an image VOLUME without a mount leaves an anonymous volume per start.
 volumes="$(compose_json | uncovered_image_volumes)"
 uncovered="$(printf '%s\n' "$volumes" | grep -v ' -$' | sed '/^$/d' || true)"
@@ -257,7 +267,8 @@ for v in json.load(sys.stdin)["services"][sys.argv[1]]["volumes"]:
         print(v["source"], "->", v["target"], "read_only=%s" % v.get("read_only", False))
 ' "$ITREE_SVC_PROXY")"
   show "$mounts"
-  if [ "$rc" -eq 0 ] && [ "$(printf '%s\n' "$mounts" | grep -c 'read_only=True')" -eq 2 ]; then
+  if [ "$rc" -eq 0 ] && [ "$(printf '%s\n' "$mounts" | grep -c 'read_only=True')" -eq 2 ] \
+    && [ -z "$(compose_json | creatable_mounts)" ]; then
     ok "owner TLS mode mounts certificate and key read-only from outside the repository"
   else
     ko "owner TLS mode (exit $rc)"

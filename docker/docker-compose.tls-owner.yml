@@ -9,5 +9,15 @@
 services:
     inventree-proxy:
         volumes:
-            - ${INVENTREE_TLS_CERT_FILE:?owner TLS mode needs INVENTREE_TLS_CERT_FILE}:/etc/caddy/tls/cert.pem:ro
-            - ${INVENTREE_TLS_KEY_FILE:?owner TLS mode needs INVENTREE_TLS_KEY_FILE}:/etc/caddy/tls/key.pem:ro
+            - type: bind
+              source: "${INVENTREE_TLS_CERT_FILE:?owner TLS mode needs INVENTREE_TLS_CERT_FILE}"
+              target: /etc/caddy/tls/cert.pem
+              read_only: true
+              bind:
+                  create_host_path: false
+            - type: bind
+              source: "${INVENTREE_TLS_KEY_FILE:?owner TLS mode needs INVENTREE_TLS_KEY_FILE}"
+              target: /etc/caddy/tls/key.pem
+              read_only: true
+              bind:
+                  create_host_path: false
