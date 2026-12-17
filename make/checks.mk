@@ -5,12 +5,8 @@
 
 SHELL_FILES = $(shell find "$(PROJECT_ROOT)/scripts" "$(PROJECT_ROOT)/tests" -type f -name '*.sh' | sort)
 
-TEST_FILES = $(sort $(wildcard $(PROJECT_ROOT)/tests/test-*.sh))
-
-test: ## Run the offline tests (launcher, layout, repository rules)
-	@failed=0; for t in $(TEST_FILES); do \
-		echo "### $$(basename "$$t")"; bash "$$t" || failed=1; echo; \
-	done; exit $$failed
+test: ## Run the offline tests under the garbage guard (no temporary files or Docker objects left)
+	@bash "$(PROJECT_ROOT)/tests/run.sh"
 
 shell-lint: ## Check every shell script with bash -n and ShellCheck
 	@for f in $(SHELL_FILES); do bash -n "$$f" || exit 1; done

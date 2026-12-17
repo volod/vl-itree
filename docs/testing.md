@@ -7,10 +7,17 @@ Back to the [README](../README.md).
 ## Offline test suite
 
 ```bash
-make test        # tests/test-*.sh
+make test        # tests/test-*.sh under the garbage guard (tests/run.sh)
 make shell-lint  # bash -n and ShellCheck over scripts/ and tests/
 make ci          # both; the release gate
 ```
+
+The garbage guard `tests/run.sh` runs the suites with a private `TMPDIR` and
+fails the run when anything is left behind: a file in that `TMPDIR` (reported,
+then removed), or a Docker container, volume, network or image that did not
+exist before (reported, not removed). The suites remove their throwaway copy
+on every exit, also on Ctrl-C. `tests/test-guard.sh` checks that the guard
+fails a leaky suite and passes a clean one.
 The suites share the harness `tests/lib.sh`. They run in a throwaway copy of
 the tracked files, with a `docker` shim on `PATH` that allows only
 `compose version` and `compose config`. They start, stop and pull no
@@ -32,7 +39,9 @@ read from `docker/defaults.env`, never repeated in the tests.
   variables are ignored; `--dev` binds to loopback; owner TLS mounts are
   read-only; `INVENTREE_DB_HOST_PORT` publishes PostgreSQL on `127.0.0.1`
   only; the default instance keeps its project and container names, and
-  `ITREE_INSTANCE` renames both.
+  `ITREE_INSTANCE` renames both; every `VOLUME` of every pinned image is a
+  mount target, so no start leaves an anonymous volume (read-only
+  `docker image inspect`; skipped for images not in the local store).
 
 `tests/test-layout.sh`:
 - `make help` and `make check`; the launcher without a command prints help;

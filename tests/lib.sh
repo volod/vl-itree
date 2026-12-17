@@ -19,7 +19,11 @@ project_root="$repo_root"
 # shellcheck source=scripts/lib/common.sh
 . "$repo_root/scripts/lib/common.sh"
 work="$(mktemp -d "${TMPDIR:-/tmp}/vl-itree-test.XXXXXX")"
+# The throwaway copy goes away on every exit, also on Ctrl-C or kill (tests/run.sh
+# fails the run if anything is left).
 trap 'rm -rf "$work"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 pass=0
 fail=0
@@ -205,4 +209,29 @@ import json, sys
 svc = json.load(sys.stdin)["services"][sys.argv[1]]
 print(" ".join(sorted(svc.get("environment") or {})))
 ' "$1"
+}
+
+# uncovered_image_volumes: read compose_json output; print "service path" for
+# each VOLUME a service's image declares that is not exactly the target of a
+# mount of that service. Docker creates an anonymous volume for such a path
+# on every container start, and nothing removes it. A service whose image is
+# not in the local store prints "service -". Uses only "docker image inspect".
+uncovered_image_volumes() {
+  python3 -I -c '
+import json, subprocess, sys
+for name, svc in sorted(json.load(sys.stdin)["services"].items()):
+    found = subprocess.run(
+        [sys.argv[1], "image", "inspect", "-f", "{{json .Config.Volumes}}", svc["image"]],
+        capture_output=True, text=True, check=False,
+    )
+    if found.returncode != 0:
+        print(name, "-")
+        continue
+    declared = json.loads(found.stdout) or {}
+    targets = {v["target"].rstrip("/") for v in svc.get("volumes", [])}
+    targets |= {t.split(":")[0].rstrip("/") for t in svc.get("tmpfs", [])}
+    for path in sorted(declared):
+        if path.rstrip("/") not in targets:
+            print(name, path)
+' "$real_docker"
 }

@@ -140,6 +140,19 @@ case " $server_env " in
   *) ko "server environment: $server_env" ;;
 esac
 
+# Garbage: an image VOLUME without a mount leaves an anonymous volume per start.
+volumes="$(compose_json | uncovered_image_volumes)"
+uncovered="$(printf '%s\n' "$volumes" | grep -v ' -$' | sed '/^$/d' || true)"
+missing="$(printf '%s\n' "$volumes" | grep ' -$' | cut -d' ' -f1 | tr '\n' ' ' || true)"
+if [ -n "$uncovered" ]; then
+  ko "image volumes without a mount (every start would leave an anonymous volume):"
+  show "$uncovered"
+elif [ -n "$missing" ]; then
+  echo "SKIP  image volume check; images not in the local store for: $missing"
+else
+  ok "every VOLUME of every pinned image is a mount target (no anonymous volumes)"
+fi
+
 # Optional PostgreSQL port: loopback only, beside the proxy
 write_local "INVENTREE_DB_PASSWORD=$dummy_pw" "INVENTREE_DB_HOST_PORT=15433"
 run_launcher check
