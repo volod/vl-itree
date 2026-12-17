@@ -1,4 +1,4 @@
-# Overlay for INVENTREE_TLS_MODE=owner. run-itree.sh adds this file after
+# Overlay for INVENTREE_TLS_MODE=owner. scripts/itree.sh adds this file after
 # docker-compose.yml when the owner supplies a certificate and key.
 #
 # The files are mounted read-only from absolute paths outside the repository.

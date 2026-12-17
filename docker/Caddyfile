@@ -12,7 +12,7 @@
 #      published on the host, so the site address in INVENTREE_SITE_URL
 #      (for example https://inventree.lan:8443) matches the listener and
 #      HTTP->HTTPS redirects carry the right port.
-#   2. TLS snippets, selected by INVENTREE_PROXY_TLS (set by run-itree.sh):
+#   2. TLS snippets, selected by INVENTREE_PROXY_TLS (set by scripts/itree.sh):
 #        none     - plain HTTP site (loopback only, enforced by the launcher)
 #        internal - certificate from Caddy's internal CA ("tls internal")
 #        owner    - owner-supplied certificate and key, mounted read-only

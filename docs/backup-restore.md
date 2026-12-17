@@ -8,12 +8,13 @@ Back to the [README](../README.md).
 ## Backup
 
 ```bash
-bash run-itree-dump.sh                         # stop server+worker, dump, start again
-bash run-itree-dump.sh --offline               # stop everything except the database
-bash run-itree-dump.sh --offline --no-restart  # ... and leave it stopped (before an upgrade)
+make backup                 # stop server+worker, dump, start again
+make backup-offline         # stop everything except the database
+make backup-before-upgrade  # offline, and leave it stopped (before an upgrade)
 ```
-The output goes to `inventree-dump/<timestamp>/` (directory mode 700, files
-mode 600). File names and contents are defined in `lib/itree-config.sh`
+The targets run `scripts/itree-backup.sh` (`--offline`, `--no-restart`).
+The output goes to `.data/backups/<timestamp>/` (directory mode 700, files
+mode 600). File names and contents are defined in `scripts/lib/config.sh`
 (`ITREE_DUMP_*`, `ITREE_BACKUP_*`).
 
 | File | Contents |
@@ -21,7 +22,7 @@ mode 600). File names and contents are defined in `lib/itree-config.sh`
 | `db.dump` | `pg_dump -Fc` of the InvenTree database |
 | `keys.tar.gz` | **Secret.** `secret_key.txt`, `config.yaml`, `oidc.pem`, `plugins.txt` (if present), `caddy/data/` (internal CA) |
 | `assets.tar.gz` | `media/`, `static/`, `plugins/`, legacy `config/` (those present) |
-| `metadata.txt` | Timestamp, mode, deployed and pinned images, PostgreSQL version, database name and user. No secrets. |
+| `metadata.txt` | Timestamp, mode, data directory, instance, deployed and pinned images, PostgreSQL version, database name and user. No secrets. |
 | `SHA256SUMS` | Checksums of the files above |
 
 Since InvenTree 1.6.0, API tokens are stored as an HMAC peppered with the
@@ -52,31 +53,30 @@ then:
 
 ```bash
 # 1. Stop the stack and keep the current data aside (do not delete it yet)
-bash run-itree.sh down
-mv inventree-volume inventree-volume.before-restore
+make down
+mv .data/volume .data/volume.before-restore
 
-# 2. Restore keys/configuration and assets into a fresh data directory
-D=inventree-dump/<timestamp>
+# 2. Restore keys/configuration and assets into a fresh volume
+D=.data/backups/<timestamp>
 (cd "$D" && sha256sum -c SHA256SUMS)
-mkdir inventree-volume
-tar -C inventree-volume -xzf "$D/keys.tar.gz"     # secret_key.txt, config.yaml, oidc.pem, caddy/data
-tar -C inventree-volume -xzf "$D/assets.tar.gz"   # media, static, plugins
+mkdir -m 755 .data/volume
+tar -C .data/volume -xzf "$D/keys.tar.gz"     # secret_key.txt, config.yaml, oidc.pem, caddy/data
+tar -C .data/volume -xzf "$D/assets.tar.gz"   # media, static, plugins
 
 # 3. Start only the database. A fresh data directory adopts the password in
-#    .env.local. Run this in a shell without exported INVENTREE_* variables.
-bash run-itree.sh check
-docker compose --env-file .env -f docker/docker-compose.yml up -d --no-deps --wait inventree-db
+#    .env.
+make db-up
 
-# 4. Load the dump into the empty database
+# 4. Load the dump into the empty database (container inventree-db, or
+#    <ITREE_INSTANCE>-db for a named instance)
 docker exec -i inventree-db pg_restore -U inventree -d inventree --no-owner --exit-on-error < "$D/db.dump"
 
 # 5. Start everything and verify; existing API tokens must still work
-bash run-itree.sh up
+make up
 ```
-For the verification in step 5, see [upgrade.md](upgrade.md#upgrade-procedure),
-step 4. Delete `inventree-volume.before-restore` only after the checks pass.
-Its `pgdb/` is owned by the container's postgres user; remove it with `sudo`
-or from a container.
-
-If the new `inventree-volume/` was created with a restrictive umask, see
-[configuration.md](configuration.md#troubleshooting).
+The example uses the default `ITREE_DATA_DIR` (`.data`); use yours if you
+moved it. For the verification in step 5, see
+[upgrade.md](upgrade.md#upgrade-procedure), step 4. Delete
+`.data/volume.before-restore` only after the checks pass. Its `pgdb/` is
+owned by the container's postgres user; remove it with `sudo` or from a
+container.

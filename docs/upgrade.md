@@ -1,10 +1,53 @@
 # Upgrade
 
-How to change the pinned InvenTree version safely, the PostgreSQL major
-version policy, the release-note items from 1.0.7 to 1.7.6, and the one-time
-migration of the existing instance.
+How to move a vl-itree 1.x checkout to the 2.x layout, how to change the
+pinned InvenTree version safely, the PostgreSQL major version policy, the
+InvenTree release-note items from 1.0.7 to 1.7.6, and the one-time migration
+of an instance from the scripts before vl-itree.
 
 Back to the [README](../README.md).
+
+## From 1.x to 2.0
+
+vl-itree 2.0 keeps the containers, the Compose project, the images and the
+data format of 1.x. Only the repository layout changes: owner settings move
+from `.env.local` to `.env`, and everything the stack writes moves under the
+data directory `.data/` ([configuration.md](configuration.md#data-directory)).
+The 2.x scripts refuse to run while a 1.x file is still in the repository
+root. Move them once, in this order:
+
+```bash
+# 1. With the 1.x checkout: stop the stack (removes the generated .env)
+bash run-itree.sh down
+
+# 2. Update the checkout to 2.x (git pull, or check out the v2.0.0 tag)
+
+# 3. Move the owner settings and the runtime data
+mv .env.local .env
+mkdir -m 700 .data
+mv inventree-volume .data/volume
+[ ! -d inventree-dump ] || mv inventree-dump .data/backups
+[ ! -d docker-images ] || mv docker-images .data/images
+[ ! -f inventree-root-ca.crt ] || mv inventree-root-ca.crt .data/root-ca.crt
+
+# 4. Validate and start
+make check
+make up
+```
+`mv` within one file system only renames, so the PostgreSQL files keep their
+owner. To put the data on another disk, set `ITREE_DATA_DIR` in `.env` and
+move the directories there with `sudo mv` (`pgdb/` belongs to the
+container's postgres user). Because the containers, the network and the
+internal CA are the same, clients keep working: same URL, same CA, same API
+tokens. A named instance (`ITREE_INSTANCE`) is moved the same way in its own
+checkout.
+
+Command changes: `make <target>` replaces `bash run-itree.sh <command>`
+(`up`, `check`, `down`, `version`, `export-ca`, `rotate-db-password`), and
+`make backup`, `make backup-offline` and `make backup-before-upgrade` replace
+`bash run-itree-dump.sh [--offline] [--no-restart]`. The scripts themselves
+are `scripts/itree.sh` and `scripts/itree-backup.sh`. See the
+[2.0.0 release notes](release-notes/v2.0.0.md).
 
 ## Upgrade procedure
 
@@ -12,8 +55,8 @@ Back to the [README](../README.md).
 start after the pinned image changes. Change the pin **only after a fresh
 offline backup**:
 
-1. `bash run-itree-dump.sh --offline --no-restart`, then copy the backup off
-   the machine ([backup-restore.md](backup-restore.md)).
+1. `make backup-before-upgrade`, then copy the backup off the machine
+   ([backup-restore.md](backup-restore.md)).
 2. Change `INVENTREE_TAG` and `INVENTREE_DIGEST` in `docker/versions.env`,
    and the [Pinned images](pinned-images.md) table.
    Take the tag from the `inventree/InvenTree` GitHub release (not a
@@ -22,19 +65,20 @@ offline backup**:
    and compare `contrib/container/docker-compose.yml` and `Caddyfile` at the
    new tag with `docker/`. If you re-vendor the Caddyfile, update
    `ITREE_CADDYFILE_UPSTREAM_TAG` and `ITREE_CADDYFILE_UPSTREAM_SHA256` in
-   `lib/itree-config.sh`.
-3. `bash run-itree.sh up`, and let migrations run:
-   `docker logs -f inventree-server`. A large jump can take minutes. If `up`
-   reports the server unhealthy while migrations are still running, wait for
-   them to finish and run `bash run-itree.sh up` again.
+   `scripts/lib/config.sh`. Run `make ci`.
+3. `make up`, and let migrations run: `make logs SERVICE=inventree-server`.
+   A large jump can take minutes. If `up` reports the server unhealthy while
+   migrations are still running, wait for them to finish and run `make up`
+   again.
 4. Confirm the version over the HTTPS URL. `GET /api/` needs no login:
    ```bash
-   curl --cacert inventree-root-ca.crt -s https://inventree.lan:8443/api/ | python3 -m json.tool | grep -E '"(version|apiVersion)"'
+   curl --cacert .data/root-ca.crt -s https://inventree.lan:8443/api/ | python3 -m json.tool | grep -E '"(version|apiVersion)"'
    ```
    Expect `"version": "1.7.6"` and `"apiVersion": 570`. Then log in
    through the web UI and check the owner's usual workflows.
 5. Keep the backup until the owner's checks pass. To roll back, restore that
-   backup with the previous pin.
+   backup with the previous pin. After the checks pass, `make prune-images`
+   removes the image of the previous pin.
 
 ## PostgreSQL major upgrade
 
@@ -50,7 +94,7 @@ its own change; never bump the major together with an InvenTree upgrade.
 The deployed version could not be read on the build host (no container or
 cached image there). The previous `docker-compose.yml` is identical to the
 official recipe of 1.0.7 to 1.1.12, so the deployed image is at least about
-1.0.7. Run `bash run-itree.sh version` with the old stack running to confirm.
+1.0.7. Run `make version` with the old stack running to confirm.
 Items that need action or attention:
 
 - **1.2.0**: PostgreSQL 14 or newer is required. This deployment already uses
@@ -94,25 +138,28 @@ Items that need action or attention:
 
 ## One-time migration of the existing instance
 
-The previous scripts served plain HTTP on all interfaces (`0.0.0.0:8080`)
-with the database password `inventree`, and regenerated `.env` on every
-start. Move to this version in this order:
+This applies to an instance run by the scripts before vl-itree, which served
+plain HTTP on all interfaces (`0.0.0.0:8080`) with the database password
+`inventree`, and kept its data in `inventree-volume/` of the checkout. First
+move that directory to `.data/volume` (`mkdir -m 700 .data && mv
+inventree-volume .data/volume`) and remove the generated `.env`, then:
 
-1. With the old stack still running: `bash run-itree.sh version`, and record
-   the deployed version.
-2. `bash run-itree-dump.sh --offline --no-restart`. It works against the old
-   containers and leaves them stopped. Copy the backup off the machine.
-3. `cp .env.local.example .env.local && chmod 600 .env.local`. Set the
-   network and TLS settings ([network-tls.md](network-tls.md)), and leave
-   `INVENTREE_DB_PASSWORD` as the placeholder.
-4. `bash run-itree.sh rotate-db-password`. It sets a strong password in the
-   database and in `.env.local` ([secrets.md](secrets.md#database-password-rotation)).
-5. `bash run-itree.sh up`. This deploys 1.7.6 and runs migrations. Then
-   follow [Upgrade procedure](#upgrade-procedure), steps 4 and 5.
-6. In `internal` mode: `bash run-itree.sh export-ca`, and distribute the root
+1. With the old stack still running: `make version`, and record the deployed
+   version.
+2. `make backup-before-upgrade`. It works against the old containers and
+   leaves them stopped. Copy the backup off the machine.
+3. `cp .env.example .env && chmod 600 .env` (not `make init`: the existing
+   database keeps its password). Set the network and TLS settings
+   ([network-tls.md](network-tls.md)), and leave `INVENTREE_DB_PASSWORD` as
+   the placeholder.
+4. `make rotate-db-password`. It sets a strong password in the database and
+   in `.env` ([secrets.md](secrets.md#database-password-rotation)).
+5. `make up`. This deploys 1.7.6 and runs migrations. Then follow
+   [Upgrade procedure](#upgrade-procedure), steps 4 and 5.
+6. In `internal` mode: `make export-ca`, and distribute the root
    ([network-tls.md](network-tls.md#client-trust)).
 7. Create the KN user ([kn-api-user.md](kn-api-user.md)).
 
-`inventree-volume/config/Caddyfile`, which the old scripts copied, is no
-longer used; the backup keeps it in `assets.tar.gz`. Caddy now keeps its state
-in `inventree-volume/caddy/{data,config,log}`.
+`config/Caddyfile` in the volume, which the old scripts copied, is no longer
+used; the backup keeps it in `assets.tar.gz`. Caddy keeps its state in
+`.data/volume/caddy/{data,config,log}`.

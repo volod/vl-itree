@@ -10,9 +10,12 @@
 # - Caddy as the TLS-terminating reverse proxy
 # - redis as the cache manager
 #
-# Do not run this file directly. Use run-itree.sh, which builds the runtime
-# ../.env from docker/env.template, .env.local and docker/versions.env,
-# validates it (passwords, bind address, TLS) and then calls docker compose.
+# Do not run this file directly. Use make (scripts/itree.sh), which builds
+# the runtime env ITREE_DATA_DIR/compose.env from docker/defaults.env, .env
+# and docker/versions.env, validates it (passwords, bind address, TLS) and
+# then calls docker compose. Every variable comes from that runtime env; the
+# file has no fallback defaults of its own (docker/defaults.env is the only
+# place for defaults).
 #
 # Differences from the official recipe (all deliberate):
 # - Images are pinned by tag and digest from docker/versions.env.
@@ -25,19 +28,25 @@
 #   of the whole data volume.
 # - The Caddyfile is vendored in docker/Caddyfile (see its header).
 # - Owner-supplied certificates are mounted by docker-compose.tls-owner.yml.
+# - PostgreSQL is published on 127.0.0.1 only when INVENTREE_DB_HOST_PORT is
+#   set, by docker-compose.db-port.yml.
+# - Container names come from the runtime env (ITREE_INSTANCE), so a second
+#   instance can run on the same host. Service names stay fixed.
+# - Server and worker read the runtime env as env_file; its path follows
+#   ITREE_DATA_DIR.
 #
-# Container names, the 127.0.0.1 HTTP binding, PGDATA and the volume mounts
-# are mirrored in lib/itree-config.sh; change both together
+# Service names, container ports, the 127.0.0.1 HTTP binding, PGDATA and the
+# volume mounts are mirrored in scripts/lib/config.sh; change both together
 # (docs/configuration.md, "Script constants").
 
 services:
     # Database service
     # Use PostgreSQL as the database backend
     inventree-db:
-        image: postgres:${POSTGRES_TAG:?run via run-itree.sh}@${POSTGRES_DIGEST:?run via run-itree.sh}
-        container_name: inventree-db
+        image: postgres:${POSTGRES_TAG:?run via make}@${POSTGRES_DIGEST:?run via make}
+        container_name: ${ITREE_CT_DB:?run via make}
         expose:
-            - ${INVENTREE_DB_PORT:-5432}/tcp
+            - ${INVENTREE_DB_PORT:?run via make}/tcp
         environment:
             - PGDATA=/var/lib/postgresql/data/pgdb
             - POSTGRES_USER=${INVENTREE_DB_USER:?You must provide the 'INVENTREE_DB_USER' variable in the .env file}
@@ -56,13 +65,13 @@ services:
 
     # redis acts as database cache manager
     inventree-cache:
-        image: redis:${REDIS_TAG:?run via run-itree.sh}@${REDIS_DIGEST:?run via run-itree.sh}
-        container_name: inventree-cache
+        image: redis:${REDIS_TAG:?run via make}@${REDIS_DIGEST:?run via make}
+        container_name: ${ITREE_CT_CACHE:?run via make}
         # Disable disk persistence to avoid permission errors on Windows bind mounts.
         # The /data volume is retained for layout consistency (#11100); cache data is ephemeral.
         command: redis-server --save "" --appendonly no
         expose:
-            - ${INVENTREE_CACHE_PORT:-6379}
+            - ${INVENTREE_CACHE_PORT:?run via make}
         volumes:
             - ${INVENTREE_EXT_VOLUME}/redis:/data
         healthcheck:
@@ -76,20 +85,20 @@ services:
     # InvenTree web server service
     # Uses gunicorn as the web server
     inventree-server:
-        image: inventree/inventree:${INVENTREE_TAG:?run via run-itree.sh}@${INVENTREE_DIGEST:?run via run-itree.sh}
-        container_name: inventree-server
+        image: inventree/inventree:${INVENTREE_TAG:?run via make}@${INVENTREE_DIGEST:?run via make}
+        container_name: ${ITREE_CT_SERVER:?run via make}
         # Only change this port if you understand the stack.
         expose:
-            - ${INVENTREE_WEB_PORT:-8000}
+            - ${INVENTREE_WEB_PORT:?run via make}
         depends_on:
             inventree-db:
                 condition: service_healthy
             inventree-cache:
                 condition: service_healthy
         env_file:
-            - ../.env
+            - ${ITREE_RUNTIME_ENV_FILE:?run via make}
         environment:
-            INVENTREE_SERVER: http://inventree-server:${INVENTREE_WEB_PORT:-8000}
+            INVENTREE_SERVER: http://inventree-server:${INVENTREE_WEB_PORT}
         volumes:
             # Data volume must map to /home/inventree/data
             - ${INVENTREE_EXT_VOLUME}:/home/inventree/data:z
@@ -97,7 +106,7 @@ services:
             test:
                 [
                     'CMD-SHELL',
-                    'invoke server-health --address "http://localhost:$${INVENTREE_WEB_PORT:-8000}"',
+                    'invoke server-health --address "http://localhost:$${INVENTREE_WEB_PORT}"',
                 ]
             interval: 20s
             timeout: 5s
@@ -107,14 +116,14 @@ services:
 
     # Background worker process handles long-running or periodic tasks
     inventree-worker:
-        image: inventree/inventree:${INVENTREE_TAG:?run via run-itree.sh}@${INVENTREE_DIGEST:?run via run-itree.sh}
-        container_name: inventree-worker
+        image: inventree/inventree:${INVENTREE_TAG:?run via make}@${INVENTREE_DIGEST:?run via make}
+        container_name: ${ITREE_CT_WORKER:?run via make}
         command: invoke worker
         depends_on:
             inventree-server:
                 condition: service_healthy
         env_file:
-            - ../.env
+            - ${ITREE_RUNTIME_ENV_FILE:?run via make}
         volumes:
             # Data volume must map to /home/inventree/data
             - ${INVENTREE_EXT_VOLUME}:/home/inventree/data:z
@@ -129,8 +138,8 @@ services:
     # caddy acts as reverse proxy, TLS terminator and static file server
     # https://hub.docker.com/_/caddy
     inventree-proxy:
-        container_name: inventree-proxy
-        image: caddy:${CADDY_TAG:?run via run-itree.sh}@${CADDY_DIGEST:?run via run-itree.sh}
+        container_name: ${ITREE_CT_PROXY:?run via make}
+        image: caddy:${CADDY_TAG:?run via make}@${CADDY_DIGEST:?run via make}
         restart: always
         depends_on:
             inventree-server:
@@ -140,15 +149,15 @@ services:
         ports:
             # Plain HTTP: loopback only. For https:// site URLs Caddy uses this
             # listener only to redirect to HTTPS.
-            - 127.0.0.1:${INVENTREE_HTTP_PORT:?run via run-itree.sh}:${INVENTREE_HTTP_PORT}
+            - 127.0.0.1:${INVENTREE_HTTP_PORT:?run via make}:${INVENTREE_HTTP_PORT}
             # HTTPS: the only listener that may be reachable from other hosts.
-            - ${INVENTREE_BIND_ADDR:?run via run-itree.sh}:${INVENTREE_HTTPS_PORT:?run via run-itree.sh}:${INVENTREE_HTTPS_PORT}
+            - ${INVENTREE_BIND_ADDR:?run via make}:${INVENTREE_HTTPS_PORT:?run via make}:${INVENTREE_HTTPS_PORT}
         environment:
-            INVENTREE_SITE_URL: ${INVENTREE_SITE_URL:?run via run-itree.sh}
-            INVENTREE_SERVER: http://inventree-server:${INVENTREE_WEB_PORT:-8000}
+            INVENTREE_SITE_URL: ${INVENTREE_SITE_URL:?run via make}
+            INVENTREE_SERVER: http://inventree-server:${INVENTREE_WEB_PORT}
             INVENTREE_HTTP_PORT: ${INVENTREE_HTTP_PORT}
             INVENTREE_HTTPS_PORT: ${INVENTREE_HTTPS_PORT}
-            INVENTREE_PROXY_TLS: ${INVENTREE_PROXY_TLS:?run via run-itree.sh}
+            INVENTREE_PROXY_TLS: ${INVENTREE_PROXY_TLS:?run via make}
         healthcheck:
             test: ['CMD', 'wget', '--spider', '-q', 'http://127.0.0.1:9090/api/system/health/']
             interval: 20s

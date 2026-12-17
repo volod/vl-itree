@@ -1,0 +1,10 @@
+# Overlay for INVENTREE_DB_HOST_PORT. scripts/itree.sh adds this file after
+# docker-compose.yml when the owner sets a host port, so a local database
+# client can connect. PostgreSQL is published on 127.0.0.1 only (keep in
+# sync: ITREE_LOOPBACK_ADDR in scripts/lib/config.sh); it is never reachable
+# from other hosts. Log in with INVENTREE_DB_USER and INVENTREE_DB_PASSWORD.
+
+services:
+    inventree-db:
+        ports:
+            - 127.0.0.1:${INVENTREE_DB_HOST_PORT:?run via make}:${INVENTREE_DB_PORT:?run via make}

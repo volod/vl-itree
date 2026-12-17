@@ -32,9 +32,9 @@ of these:
     python manage.py changepassword <username>
   ```
 - **Create a superuser on first start.** Set `INVENTREE_ADMIN_USER`,
-  `INVENTREE_ADMIN_EMAIL` and `INVENTREE_ADMIN_PASSWORD` in `.env.local`
+  `INVENTREE_ADMIN_EMAIL` and `INVENTREE_ADMIN_PASSWORD` in `.env`
   (the password is checked like the database password, see
-  [secrets.md](secrets.md#password-policy)), then run `bash run-itree.sh up`.
+  [secrets.md](secrets.md#password-policy)), then run `make up`.
   InvenTree creates the account only if it does not exist. Remove the three
   lines after the first login, so the password does not stay in a file.
 
@@ -48,16 +48,18 @@ Reference: [InvenTree 1.7.6 admin documentation](https://github.com/inventree/In
 ## Create the KN user and token
 
 1. Web UI > Admin Center > Users / Groups. Create group `kn-read`. Give it the
-   **View** permission only, on the roles KN needs (for example
-   `part_category`, `part`, `bom`, `stock_location`, `stock`; add
-   `purchase_order`, `sales_order`, `build`, `pricing` only if needed). No
-   Add, Change or Delete, and no `admin` role.
+   **View** permission only, on exactly the roles KN reads: `part_category`,
+   `part` and `purchase_order`. `purchase_order` is required: it covers
+   companies, manufacturer parts, supplier parts and supplier price breaks.
+   Add `stock` and `stock_location` only if the owner allows KN's optional
+   stock availability read. No other role (not `bom`, `pricing`,
+   `sales_order`, `build` or `admin`), and no Add, Change or Delete.
 2. Create user `kn-exchange` with a strong password, member of `kn-read`
    only, with **Staff** and **Superuser** unset.
 3. Issue the token once, over HTTPS with certificate verification. `curl -u`
    prompts for the password, so it stays out of the shell history:
    ```bash
-   curl --cacert inventree-root-ca.crt -u kn-exchange \
+   curl --cacert .data/root-ca.crt -u kn-exchange \
      'https://inventree.lan:8443/api/user/me/token/?name=kn-exchange'
    ```
    The response `{"token": "..."}` is shown once. Store it in KN's secret
@@ -69,9 +71,11 @@ Reference: [InvenTree 1.7.6 admin documentation](https://github.com/inventree/In
 4. Check the permissions without putting the token on the command line:
    ```bash
    printf 'Authorization: Token %s\n' "$(cat kn-token.txt)" > kn-header.txt   # chmod 600
-   curl --cacert inventree-root-ca.crt -H @kn-header.txt https://inventree.lan:8443/api/user/me/roles/
+   curl --cacert .data/root-ca.crt -H @kn-header.txt https://inventree.lan:8443/api/user/me/roles/
    ```
-   Expect only `view` entries.
+   Expect `view` on `part_category`, `part` and `purchase_order`, and no
+   other entry. Since InvenTree 1.7.4, view access also lets the user read
+   model metadata, where KN keeps its bindings.
 5. KN sends `Authorization: Token <token>` and verifies the server against
    the root certificate ([network-tls.md](network-tls.md#client-trust)).
 
