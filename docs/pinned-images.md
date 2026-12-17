@@ -3,8 +3,8 @@
 Back to the [README](../README.md).
 
 All images are pinned by tag and digest in `docker/versions.env`, the single
-source of truth. The launcher copies them into the runtime `.env`.
-`.env.local` cannot override them. Keep this table in sync when upgrading.
+source of truth. The launcher copies them into the runtime env. `.env`
+cannot override them. Keep this table in sync when upgrading.
 See the [upgrade procedure](upgrade.md#upgrade-procedure).
 
 | Service | Image | Tag | Digest |
@@ -20,4 +20,5 @@ other images. When the pin was set, `inventree/inventree:1.7.6` had the same
 digest as `stable`, `postgres:17.12` matched `postgres:17`, and
 the other two matched the official recipe's `redis:7-alpine` and
 `caddy:alpine`. Show the pins and the deployed version with
-`bash run-itree.sh version`.
+`make version`. `make prune-images` removes InvenTree images of earlier pins
+that no container uses.

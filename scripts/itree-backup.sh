@@ -4,7 +4,7 @@ set -euo pipefail
 
 # InvenTree backup utility for the vl-itree stack.
 #
-# Writes inventree-dump/<timestamp>/ (directory 0700, files 0600):
+# Writes ITREE_DATA_DIR/backups/<timestamp>/ (directory 0700, files 0600):
 #   db.dump        PostgreSQL custom-format dump (pg_restore)
 #   keys.tar.gz    SECRET: secret_key.txt, config.yaml, oidc.pem, plugins.txt,
 #                  Caddy state (internal CA). Without secret_key.txt every API
@@ -23,16 +23,16 @@ set -euo pipefail
 # Data-directory files are read inside the database container because the
 # InvenTree container creates them as root.
 #
-# File names, lists and container names: lib/itree-config.sh
+# File names, lists and service names: scripts/lib/config.sh
 # Procedure and restore: docs/backup-restore.md
 
 script_dir="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)"
-project_root="$script_dir"
-# shellcheck source=lib/itree-common.sh
-. "$project_root/lib/itree-common.sh"
+project_root="$(dirname -- "$script_dir")"
+# shellcheck source=scripts/lib/common.sh
+. "$project_root/scripts/lib/common.sh"
 
 timestamp="$(date +"$ITREE_DUMP_TIMESTAMP_FORMAT")"
-dump_dir="$ITREE_DUMP_ROOT/$timestamp"
+dump_dir=""
 
 MODE="quiesced"
 NO_RESTART=false
@@ -41,9 +41,9 @@ started_db=false
 
 usage() {
   cat <<USAGE
-Usage: $(basename "$0") [--offline] [--no-restart]
+Usage: scripts/$(basename "$0") [--offline] [--no-restart]   (usually: make backup)
 
-Create a backup in $(basename "$ITREE_DUMP_ROOT")/<timestamp>/ containing:
+Create a backup in ITREE_DATA_DIR/$ITREE_BACKUP_NAME/<timestamp>/ containing:
   - $ITREE_DUMP_DB_FILE        PostgreSQL database dump (custom format)
   - $ITREE_DUMP_KEYS_FILE    $ITREE_BACKUP_REQUIRED_KEYS $ITREE_BACKUP_OPTIONAL_KEYS
   - $ITREE_DUMP_ASSETS_FILE  $ITREE_BACKUP_ASSET_DIRS
@@ -61,15 +61,15 @@ restore_services() {
   set +e
   if [ "$NO_RESTART" = false ] && [ "${#stopped_services[@]}" -gt 0 ]; then
     log "Starting services again: ${stopped_services[*]}"
-    itree_compose start "${stopped_services[@]}" >/dev/null || err "WARNING: could not restart ${stopped_services[*]}; run: bash run-itree.sh up"
+    itree_compose start "${stopped_services[@]}" >/dev/null || err "WARNING: could not restart ${stopped_services[*]}; run: make up"
   elif [ "${#stopped_services[@]}" -gt 0 ]; then
     log "Leaving stopped (--no-restart): ${stopped_services[*]}"
   fi
   if [ "$started_db" = true ]; then
     log "Stopping the database container again"
-    itree_compose stop "$ITREE_CT_DB" >/dev/null || true
+    itree_compose stop "$ITREE_SVC_DB" >/dev/null || true
   fi
-  if [ "$rc" -ne 0 ]; then
+  if [ "$rc" -ne 0 ] && [ -n "$dump_dir" ]; then
     if [ -d "$dump_dir" ] && mv "$dump_dir" "$dump_dir.incomplete" 2>/dev/null; then
       err "Backup FAILED (exit $rc). Partial files moved to $dump_dir.incomplete; do not use them for a restore."
     else
@@ -86,7 +86,7 @@ stop_services() {
     *) candidates="$ITREE_BACKUP_STOP_QUIESCED" ;;
   esac
   for svc in $candidates; do
-    if container_running "$svc"; then
+    if container_running "$(itree_container "$svc")"; then
       stopped_services+=("$svc")
     fi
   done
@@ -102,7 +102,7 @@ ensure_db_running() {
   fi
   log "Starting the database container for pg_dump"
   started_db=true
-  itree_compose up -d --no-deps --wait "$ITREE_CT_DB" >/dev/null
+  itree_compose up -d --no-deps --wait "$ITREE_SVC_DB" >/dev/null
 }
 
 dump_database() {
@@ -118,7 +118,7 @@ dump_database() {
 dump_keys() {
   local keys_file="$dump_dir/$ITREE_DUMP_KEYS_FILE"
   log "Archiving secret key and configuration files to $keys_file"
-  # Fixed script; the file lists from lib/itree-config.sh arrive as $1 and $2
+  # Fixed script; the file lists from scripts/lib/config.sh arrive as $1 and $2
   # (constant names, never secrets) and are not spliced into the script text.
   # shellcheck disable=SC2016
   docker exec -w "$ITREE_DB_DATA_DIR" "$ITREE_CT_DB" sh -c '
@@ -162,15 +162,15 @@ write_metadata() {
   local meta="$dump_dir/$ITREE_DUMP_METADATA_FILE" server_image="" server_version="" pg_version="" repo tag digest
   if container_exists "$ITREE_CT_SERVER"; then
     server_image="$(docker inspect -f '{{.Config.Image}}' "$ITREE_CT_SERVER" 2>/dev/null || true)"
-    server_version="$(docker image inspect -f "{{index .Config.Labels \"$ITREE_IMAGE_VERSION_LABEL\"}}" \
-      "$(docker inspect -f '{{.Image}}' "$ITREE_CT_SERVER")" 2>/dev/null || true)"
+    server_version="$(itree_deployed_version "$ITREE_CT_SERVER")"
   fi
   pg_version="$(docker exec "$ITREE_CT_DB" postgres --version 2>/dev/null || true)"
   {
     printf 'timestamp=%s\n' "$timestamp"
     printf 'mode=%s\n' "$MODE"
     printf 'project_root=%s\n' "$project_root"
-    printf 'volume_root=%s\n' "$ITREE_VOLUME_ROOT"
+    printf 'data_root=%s\n' "$ITREE_DATA_ROOT"
+    printf 'instance=%s\n' "$(cfg_get COMPOSE_PROJECT_NAME)"
     printf 'inventree_container_image=%s\n' "${server_image:-unknown}"
     printf 'inventree_container_version=%s\n' "${server_version:-unknown}"
     printf 'postgres_server=%s\n' "${pg_version:-unknown}"
@@ -202,6 +202,8 @@ main() {
     esac
   done
 
+  itree_prepare
+  dump_dir="$ITREE_BACKUP_ROOT/$timestamp"
   log "Project root: $project_root"
   require_tools
   # Lenient: the backup must work even before the password is rotated. It
@@ -213,8 +215,8 @@ main() {
   fi
 
   umask 077
-  mkdir -p "$ITREE_DUMP_ROOT"
-  chmod 700 "$ITREE_DUMP_ROOT"
+  mkdir -p "$ITREE_BACKUP_ROOT"
+  chmod 700 "$ITREE_BACKUP_ROOT"
   mkdir "$dump_dir"
 
   trap restore_services EXIT
