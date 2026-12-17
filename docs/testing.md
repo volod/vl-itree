@@ -20,7 +20,12 @@ on every exit, also on Ctrl-C. `tests/test-guard.sh` checks that the guard
 fails a leaky suite and passes a clean one.
 The suites share the harness `tests/lib.sh`. They run in a throwaway copy of
 the tracked files, with a `docker` shim on `PATH` that allows only
-`compose version` and `compose config`. They start, stop and pull no
+`compose version` and `compose config`; it reads the compose subcommand after
+the global options, and `tests/test-layout.sh` checks that it refuses every
+other call. The copy uses the default project and container names, so the
+shim is what keeps a test from reaching an instance on the same host. The
+launcher suite also checks that every mount is a bind mount with
+`create_host_path: false`. They start, stop and pull no
 containers, and never read `.env` or the data directory of the checkout. All
 passwords are dummy values generated per run. Expected default values are
 read from `docker/defaults.env`, never repeated in the tests.

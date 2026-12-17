@@ -54,7 +54,12 @@ services:
             - POSTGRES_DB=${INVENTREE_DB_NAME:?You must provide the 'INVENTREE_DB_NAME' variable in the .env file}
         volumes:
             # Map 'data' volume such that postgres database is stored externally
-            - ${INVENTREE_EXT_VOLUME:?You must specify the 'INVENTREE_EXT_VOLUME' variable in the .env file!}:/var/lib/postgresql/data/:z
+            - type: bind
+              source: "${INVENTREE_EXT_VOLUME:?You must specify the 'INVENTREE_EXT_VOLUME' variable in the .env file!}"
+              target: /var/lib/postgresql/data/
+              bind:
+                  create_host_path: false
+                  selinux: z
         healthcheck:
             test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
             interval: 15s
@@ -73,7 +78,11 @@ services:
         expose:
             - ${INVENTREE_CACHE_PORT:?run via make}
         volumes:
-            - ${INVENTREE_EXT_VOLUME}/redis:/data
+            - type: bind
+              source: "${INVENTREE_EXT_VOLUME}/redis"
+              target: /data
+              bind:
+                  create_host_path: false
         healthcheck:
             test: ['CMD', 'redis-cli', 'ping']
             interval: 15s
@@ -101,7 +110,12 @@ services:
             INVENTREE_SERVER: http://inventree-server:${INVENTREE_WEB_PORT}
         volumes:
             # Data volume must map to /home/inventree/data
-            - ${INVENTREE_EXT_VOLUME}:/home/inventree/data:z
+            - type: bind
+              source: "${INVENTREE_EXT_VOLUME}"
+              target: /home/inventree/data
+              bind:
+                  create_host_path: false
+                  selinux: z
         healthcheck:
             test:
                 [
@@ -126,7 +140,12 @@ services:
             - ${ITREE_RUNTIME_ENV_FILE:?run via make}
         volumes:
             # Data volume must map to /home/inventree/data
-            - ${INVENTREE_EXT_VOLUME}:/home/inventree/data:z
+            - type: bind
+              source: "${INVENTREE_EXT_VOLUME}"
+              target: /home/inventree/data
+              bind:
+                  create_host_path: false
+                  selinux: z
         healthcheck:
             test: ['CMD-SHELL', 'invoke worker-health']
             interval: 60s
@@ -165,10 +184,43 @@ services:
             retries: 10
             start_period: 20s
         volumes:
-            - ./Caddyfile:/etc/caddy/Caddyfile:ro,z
-            - ${INVENTREE_EXT_VOLUME}/static:/var/www/static:ro,z
-            - ${INVENTREE_EXT_VOLUME}/media:/var/www/media:ro,z
+            - type: bind
+              source: "./Caddyfile"
+              target: /etc/caddy/Caddyfile
+              read_only: true
+              bind:
+                  create_host_path: false
+                  selinux: z
+            - type: bind
+              source: "${INVENTREE_EXT_VOLUME}/static"
+              target: /var/www/static
+              read_only: true
+              bind:
+                  create_host_path: false
+                  selinux: z
+            - type: bind
+              source: "${INVENTREE_EXT_VOLUME}/media"
+              target: /var/www/media
+              read_only: true
+              bind:
+                  create_host_path: false
+                  selinux: z
             # Caddy state: internal CA (data/caddy/pki), autosaved config, logs
-            - ${INVENTREE_EXT_VOLUME}/caddy/log:/var/log/caddy:z
-            - ${INVENTREE_EXT_VOLUME}/caddy/data:/data:z
-            - ${INVENTREE_EXT_VOLUME}/caddy/config:/config:z
+            - type: bind
+              source: "${INVENTREE_EXT_VOLUME}/caddy/log"
+              target: /var/log/caddy
+              bind:
+                  create_host_path: false
+                  selinux: z
+            - type: bind
+              source: "${INVENTREE_EXT_VOLUME}/caddy/data"
+              target: /data
+              bind:
+                  create_host_path: false
+                  selinux: z
+            - type: bind
+              source: "${INVENTREE_EXT_VOLUME}/caddy/config"
+              target: /config
+              bind:
+                  create_host_path: false
+                  selinux: z

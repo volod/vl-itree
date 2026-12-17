@@ -65,19 +65,33 @@ mkdir -p "$work/bin"
 cat >"$work/bin/docker" <<SHIM
 #!/usr/bin/env bash
 printf '%s\n' "\$*" >>"$work/docker-calls.log"
-if [ "\${1:-}" = compose ] && [ "\${2:-}" = version ]; then
-  exec "$real_docker" "\$@"
-fi
+# The compose subcommand is the first argument after the global options and
+# their values. Only "version" and "config" (read-only) reach Docker: the copy
+# uses the default project and container names, so anything else could act on
+# a real stack of this host.
+sub=
+orig=("\$@")
 if [ "\${1:-}" = compose ]; then
-  for a in "\$@"; do
-    if [ "\$a" = config ]; then
-      # Record what compose interpolation sees for a non-secret key
-      printf 'ENV INVENTREE_BIND_ADDR=%s\n' "\${INVENTREE_BIND_ADDR-<unset>}" >>"$work/docker-env.log"
-      exec "$real_docker" "\$@"
-    fi
+  shift
+  while [ "\$#" -gt 0 ]; do
+    case "\$1" in
+      --env-file | -f | --file | -p | --project-name | --project-directory | --profile)
+        [ "\$#" -ge 2 ] || break
+        shift 2 ;;
+      -*) shift ;;
+      *) sub="\$1"; break ;;
+    esac
   done
 fi
-echo "docker shim: refusing 'docker \$*' during tests" >&2
+case "\$sub" in
+  version)
+    exec "$real_docker" compose version ;;
+  config)
+    # Record what compose interpolation sees for a non-secret key
+    printf 'ENV INVENTREE_BIND_ADDR=%s\n' "\${INVENTREE_BIND_ADDR-<unset>}" >>"$work/docker-env.log"
+    exec "$real_docker" "\${orig[@]}" ;;
+esac
+echo "docker shim: refusing a docker call during tests" >&2
 exit 99
 SHIM
 chmod +x "$work/bin/docker"
@@ -234,4 +248,19 @@ for name, svc in sorted(json.load(sys.stdin)["services"].items()):
         if path.rstrip("/") not in targets:
             print(name, path)
 ' "$real_docker"
+}
+
+# creatable_mounts: read compose_json output; print "service target" for each
+# mount that is not a bind mount with create_host_path false. Docker creates a
+# missing source of such a mount, also when it restarts the container on boot
+# before the disk with the data directory is mounted: the database would then
+# start empty on the wrong disk.
+creatable_mounts() {
+  python3 -I -c '
+import json, sys
+for name, svc in sorted(json.load(sys.stdin)["services"].items()):
+    for v in svc.get("volumes", []):
+        if v.get("type") != "bind" or (v.get("bind") or {}).get("create_host_path", True):
+            print(name, v["target"])
+'
 }
