@@ -30,7 +30,8 @@ Usage: scripts/$(basename "$0") <command> [--dev]   (usually through make)
 Commands:
   init                 Create .env from .env.example with a random database
                        password (refuses if .env exists)
-  up [--dev]           Validate the configuration and start or update the stack
+  up [--dev]           Validate the configuration, start or update the stack,
+                       wait until it is healthy and collect the static files
   check [--dev]        Validate the configuration and run "docker compose config"
                        without starting anything
   down                 Stop and remove the containers; removes the runtime env,
@@ -109,15 +110,43 @@ render_for_start() {
   fi
 }
 
+# collect_static: copy the static files of the running server image (web UI
+# bundle, images, plugin assets) into the instance's static directory, which
+# the proxy serves read-only. The image does not do it on start, and
+# INVENTREE_AUTO_UPDATE only runs migrations; without these files the web UI
+# shows INVE-E1. --clear (the default of "invoke static", explicit here)
+# removes the files of an earlier image first, so the directory always matches
+# the pinned one. Idempotent; exits on failure. The command logs every plugin
+# at INFO level, so its output is shown only when it fails.
+collect_static() {
+  local output
+  log "Collecting static files in $ITREE_CT_SERVER (invoke static --clear)"
+  if output="$(itree_compose exec -T --user "$(itree_owner)" "$ITREE_SVC_SERVER" invoke static --clear 2>&1)"; then
+    log "Static files collected into $ITREE_VOLUME_ROOT/static"
+  else
+    printf '%s\n' "$output" | tail -n "$ITREE_STATIC_LOG_TAIL" 1>&2
+    err "ERROR: static file collection failed (step: invoke static in $ITREE_CT_SERVER)."
+    err "The web UI shows INVE-E1 until it succeeds; the API is not affected."
+    err "Retry with: make up    (or by hand: docker exec -u $(itree_owner) $ITREE_CT_SERVER invoke static --clear)"
+    exit 1
+  fi
+}
+
 cmd_up() {
   require_tools
   render_for_start "$1" || exit 1
   provision_dirs
   preload_images
+  itree_require_own_data
   log "Starting InvenTree stack from $project_root"
-  itree_compose up -d --remove-orphans
+  if ! itree_compose up -d --remove-orphans --wait; then
+    err "ERROR: the stack did not become healthy (step: docker compose up --wait); static files were not collected."
+    err "Check: make status; make logs SERVICE=$ITREE_SVC_SERVER. Then run make up again."
+    exit 1
+  fi
+  collect_static
   print_summary
-  log "InvenTree is starting at $(cfg_get INVENTREE_SITE_URL)"
+  log "InvenTree is running at $(cfg_get INVENTREE_SITE_URL)"
 }
 
 cmd_check() {
@@ -144,6 +173,7 @@ cmd_db_up() {
   itree_render lenient || exit 1
   provision_dirs
   ensure_image "$(itree_image_repo POSTGRES)" "$(cfg_get POSTGRES_TAG)" "$(cfg_get POSTGRES_DIGEST)"
+  itree_require_own_data
   itree_compose up -d --no-deps --wait "$ITREE_SVC_DB"
   log "Database container $ITREE_CT_DB is running; nothing else was started."
 }

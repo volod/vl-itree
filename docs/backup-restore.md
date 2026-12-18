@@ -34,8 +34,9 @@ default since 1.6.0. The backup therefore fails if `secret_key.txt` or
 How the backup works:
 - The database is read inside its container over the local socket, so no
   password is passed or stored.
-- Data-directory files are read inside the database container, because
-  InvenTree creates them as root.
+- Data-directory files are read inside the database container, which runs
+  as the owner of the volume ([data ownership](configuration.md#data-ownership)).
+  Backup files belong to the user who runs `make`.
 - If the database container is not running, it is started for the dump and
   stopped again afterwards.
 - On any error, the stopped services are started again and the partial
@@ -77,6 +78,7 @@ make up
 The example uses the default `ITREE_DATA_DIR` (`.data`); use yours if you
 moved it. For the verification in step 5, see
 [upgrade.md](upgrade.md#upgrade-procedure), step 4. Delete
-`.data/volume.before-restore` only after the checks pass. Its `pgdb/` is
-owned by the container's postgres user; remove it with `sudo` or from a
-container.
+`.data/volume.before-restore` only after the checks pass; it belongs to the
+user who runs the stack, so no `sudo` is needed (a volume from vl-itree 2.0.x
+still holds root-owned files: `sudo rm -rf`). Restore the archives as that
+user, not with `sudo`, or `make up` refuses the volume.

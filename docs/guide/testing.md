@@ -2,7 +2,7 @@
 
 How to check the scripts without touching a real instance.
 
-Back to the [README](../README.md).
+Back to the [README](../../README.md).
 
 ## Offline test suite
 
@@ -32,7 +32,7 @@ read from `docker/defaults.env`, never repeated in the tests.
 
 `tests/test-launcher.sh`:
 - refusals: placeholder, `inventree`, a short password, a forbidden
-  character, a weak admin password, a weak password from the environment, an
+  character, `ITREE_UID=0` (root), a non-numeric id, a weak admin password, a weak password from the environment, an
   invalid instance name, a bad or colliding database port, a non-loopback bind
   with `http://`, a port mismatch, a URL with a path, a missing TLS mode, an
   owner certificate inside the repository or for another host, unknown
@@ -44,9 +44,14 @@ read from `docker/defaults.env`, never repeated in the tests.
   variables are ignored; `--dev` binds to loopback; owner TLS mounts are
   read-only; `INVENTREE_DB_HOST_PORT` publishes PostgreSQL on `127.0.0.1`
   only; the default instance keeps its project and container names, and
-  `ITREE_INSTANCE` renames both; every `VOLUME` of every pinned image is a
-  mount target, so no start leaves an anonymous volume (read-only
-  `docker image inspect`; skipped for images not in the local store).
+  `ITREE_INSTANCE` renames both; every container runs as the current user
+  (`user:` for database, cache and proxy, a `setpriv` drop from root for
+  server and worker), and `ITREE_UID`/`ITREE_GID` in `.env` change all
+  five; the server `command:` equals the pinned image command (read-only
+  `docker image inspect`, skipped when the image is not local); every `VOLUME`
+  of every pinned image is a mount target, so no start
+  leaves an anonymous volume (read-only `docker image inspect`; skipped for
+  images not in the local store).
 
 `tests/test-layout.sh`:
 - `make help` and `make check`; the launcher without a command prints help;
@@ -59,6 +64,25 @@ read from `docker/defaults.env`, never repeated in the tests.
 - warnings for unknown and managed keys in `.env`; `INVENTREE_*` settings
   pass through.
 
+`tests/test-up.sh` replaces the shim with a recording `docker` stub that is
+used only by this suite. The stub never runs the real docker: it answers
+`compose version`, `image inspect` and `compose config` itself, records
+`compose up` and `compose exec` and answers them with exit codes the test
+sets, and refuses every other call. The suite checks:
+- `up` runs `compose up -d --remove-orphans --wait`, then
+  `compose exec -T --user <uid>:<gid> inventree-server invoke static --clear`, in this order and
+  with no other start call; also with `--dev` and for a named instance
+  (its own project and server container); the collection output stays
+  hidden on success;
+- a stack that does not become healthy stops `up` before the collection, and
+  a failed collection stops `up`; both exit non-zero and name the step, and
+  the latter shows the output and the retry command;
+- `up`, `db-up` and `rotate-db-password` refuse a volume with files of another owner before any
+  start call and name both fixes (the test sets `ITREE_UID` to another id, so
+  no root-owned fixture is needed);
+- `check` makes no `up` or `exec` call;
+- the stub refuses unknown calls.
+
 `tests/test-repository.sh`:
 - the repository root holds only the expected tracked entries;
 - defaults are written once: no `${VAR:-...}` fallback in the compose files,
@@ -67,15 +91,22 @@ read from `docker/defaults.env`, never repeated in the tests.
 - the vendored Caddyfile matches upstream outside the marked blocks; every
   file is ASCII; no container name, in-container path or runtime file name is
   hardcoded outside `scripts/lib/config.sh`; every documentation link
-  resolves.
+  resolves (README, agent files and `docs/`);
+- the [capability registry](../design/spec.md#capability-registry), the
+  [plan](../impl/plan.md) and the [records index](../impl/records/README.md) agree: valid
+  statuses, shipped capabilities link a page, every plan task has the required fields, serves its
+  registered group and fits its lane, groups follow registry order, required tasks precede
+  optional ones, `Requires` names open tasks, and every record is indexed with the right next
+  number ([planning workflow](planning-workflow.md#task-shape)).
 
 ## Integration checks with containers
 
 Rotation, backup and the full HTTPS stack need real containers. Run them only
 in a separate copy of the repository with its own `.env`, its own empty data
 directory, a free set of ports and an `ITREE_INSTANCE` name
-([configuration.md](configuration.md#instances)), so the test stack never
+([configuration.md](../configuration.md#instances)), so the test stack never
 shares containers or data with a working instance. Never run them against the
 working instance's data. Remove the test stack with `make down` in its copy;
-the copy's data directory can then be deleted (its `volume/pgdb/` is owned by
-the container's postgres user: remove it with `sudo` or from a container).
+the copy's data directory can then be deleted with a plain `rm -rf`: every
+container runs as the user who started it
+([data ownership](../configuration.md#data-ownership)).

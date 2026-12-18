@@ -114,6 +114,14 @@ ITREE_SVC_PROXY="inventree-proxy"
 ITREE_DB_CONTAINER_PORT=5432
 ITREE_CACHE_CONTAINER_PORT=6379
 
+# Paths of foreign-owned data that "up" names when it refuses the volume
+# (scripts/lib/ownership.sh).
+ITREE_OWNER_SAMPLE=5
+
+# Lines of "invoke static" output that "up" prints when the static file
+# collection fails (on success the output is not shown).
+ITREE_STATIC_LOG_TAIL=40
+
 # Instance names. With ITREE_INSTANCE empty (the default instance) the Compose
 # project is "docker", the name earlier versions used, and each container is
 # named like its service. A named instance uses its name as the project and as

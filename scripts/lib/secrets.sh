@@ -78,6 +78,9 @@ cmd_rotate_db_password() {
     err "Unset it (unset INVENTREE_DB_PASSWORD) and run the rotation again."
     exit 1
   fi
+  # Rotation recreates server and worker as ITREE_UID:ITREE_GID; they need a
+  # volume that already belongs to them.
+  itree_require_own_data
   pending="$ITREE_SETTINGS_PENDING_FILE"
   if [ -e "$pending" ]; then
     err "ERROR: $pending exists from an earlier run. Inspect it (it may hold the current password), then remove it."

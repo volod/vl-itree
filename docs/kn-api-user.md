@@ -23,12 +23,12 @@ of these:
 - **Create a new superuser.** It prompts for name, email and password, and
   the password is not echoed:
   ```bash
-  docker exec -it inventree-server invoke superuser
+  docker exec -it -u "$(id -u):$(id -g)" inventree-server invoke superuser
   ```
 - **Reset the password of an existing account.** It prompts for the new
   password:
   ```bash
-  docker exec -it -w /home/inventree/src/backend/InvenTree inventree-server \
+  docker exec -it -u "$(id -u):$(id -g)" -w /home/inventree/src/backend/InvenTree inventree-server \
     python manage.py changepassword <username>
   ```
 - **Create a superuser on first start.** Set `INVENTREE_ADMIN_USER`,

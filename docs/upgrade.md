@@ -1,11 +1,40 @@
 # Upgrade
 
-How to move a vl-itree 1.x checkout to the 2.x layout, how to change the
+How to update from vl-itree 2.0.0 to 2.1.0, how to move a vl-itree 1.x
+checkout to the 2.x layout, how to change the
 pinned InvenTree version safely, the PostgreSQL major version policy, the
 InvenTree release-note items from 1.0.7 to 1.7.6, and the one-time migration
 of an instance from the scripts before vl-itree.
 
 Back to the [README](../README.md).
+
+## From 2.0.0 to 2.1.0
+
+InvenTree, the images and the data format stay the same. Two things change
+([2.1.0 release notes](release-notes/v2.1.0.md)):
+
+- `make up` collects the static files, so a web UI that showed INVE-E1 loads.
+- Containers run as the user who runs `make` (`ITREE_UID`, `ITREE_GID`), so
+  the data volume must belong to that user. A volume written by 2.0.0 holds
+  files of root and of the image users of PostgreSQL and Redis; `make up`
+  refuses it and changes nothing.
+
+With the 2.0.0 checkout, stop the stack, update the checkout (`git pull`, or
+check out the `v2.1.0` tag), then run one of the two:
+
+```bash
+# Keep the data
+make down && sudo chown -R "$(id -u):$(id -g)" .data/volume && make up
+```
+```bash
+# Or start fresh: deletes the database, the secret key and the CA
+make down && sudo rm -rf .data/volume && make up
+```
+Keeping the data needs no backup step: only the owner of the files changes;
+the database, the secret key, the CA and the API tokens stay as they are. Use
+your `ITREE_DATA_DIR` if you moved it. From now on run manual commands in the
+server or worker as that user (`docker exec -u "$(id -u):$(id -g)" ...`; see
+[Data ownership](configuration.md#data-ownership)).
 
 ## From 1.x to 2.0
 
@@ -20,7 +49,7 @@ root. Move them once, in this order:
 # 1. With the 1.x checkout: stop the stack (removes the generated .env)
 bash run-itree.sh down
 
-# 2. Update the checkout to 2.x (git pull, or check out the v2.0.0 tag)
+# 2. Update the checkout to 2.x (git pull, or check out the latest v2.x tag)
 
 # 3. Move the owner settings and the runtime data
 mv .env.local .env
@@ -36,8 +65,9 @@ make up
 ```
 `mv` within one file system only renames, so the PostgreSQL files keep their
 owner. To put the data on another disk, set `ITREE_DATA_DIR` in `.env` and
-move the directories there with `sudo mv` (`pgdb/` belongs to the
-container's postgres user). Because the containers, the network and the
+move the directories there with `sudo mv` (data from 1.x belongs to root
+and the container users; see [Data ownership](configuration.md#data-ownership)
+for what 2.1 expects). Because the containers, the network and the
 internal CA are the same, clients keep working: same URL, same CA, same API
 tokens. A named instance (`ITREE_INSTANCE`) is moved the same way in its own
 checkout.
@@ -67,7 +97,9 @@ offline backup**:
    `ITREE_CADDYFILE_UPSTREAM_TAG` and `ITREE_CADDYFILE_UPSTREAM_SHA256` in
    `scripts/lib/config.sh`. Run `make ci`.
 3. `make up`, and let migrations run: `make logs SERVICE=inventree-server`.
-   A large jump can take minutes. If `up` reports the server unhealthy while
+   A large jump can take minutes. `up` waits until every container is
+   healthy and then collects the static files of the new image (removing
+   those of the old one). If `up` reports the server unhealthy while
    migrations are still running, wait for them to finish and run `make up`
    again.
 4. Confirm the version over the HTTPS URL. `GET /api/` needs no login:

@@ -34,7 +34,7 @@ Before any container starts, `up` refuses to continue when
 
 `INVENTREE_ADMIN_USER`, `INVENTREE_ADMIN_EMAIL` and `INVENTREE_ADMIN_PASSWORD`
 must be set together. `--dev` turns these checks into warnings
-([Development mode](development.md#development-mode)). The limits are
+([Development mode](guide/development.md#development-mode)). The limits are
 defined in `scripts/lib/config.sh`.
 
 ## Database password rotation

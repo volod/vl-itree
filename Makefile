@@ -10,6 +10,7 @@ include $(PROJECT_ROOT)/make/config.mk
 include $(PROJECT_ROOT)/make/stack.mk
 include $(PROJECT_ROOT)/make/backup.mk
 include $(PROJECT_ROOT)/make/checks.mk
+include $(PROJECT_ROOT)/make/plan.mk
 
 ##@ General
 .PHONY: help

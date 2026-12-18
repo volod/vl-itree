@@ -1,4 +1,4 @@
-# Offline checks. They never start, stop or pull a container (docs/testing.md).
+# Offline checks. They never start, stop or pull a container (docs/guide/testing.md).
 ##@ Checks
 
 .PHONY: test shell-lint ci

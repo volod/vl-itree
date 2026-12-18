@@ -1,0 +1,16 @@
+# Task Records
+
+Records keep the work contract and acceptance evidence after a task leaves the
+[plan](../plan.md). Naming and the completion steps:
+[planning workflow](../../guide/planning-workflow.md#task-records). Copy the
+[template](template.md). A task that spans sessions keeps its record open and names the remaining
+gate and the next action.
+
+| Sequence | Task | Record |
+| --- | --- | --- |
+| 0001 | `adhoc` / `collect-static-files` | [0001-adhoc-collect-static-files.md](0001-adhoc-collect-static-files.md) |
+| 0002 | `adhoc` / `agent-workflow-docs` | [0002-adhoc-agent-workflow-docs.md](0002-adhoc-agent-workflow-docs.md) |
+| 0003 | `adhoc` / `data-ownership` | [0003-adhoc-data-ownership.md](0003-adhoc-data-ownership.md) |
+| 0004 | `adhoc` / `release-audit` | [0004-adhoc-release-audit.md](0004-adhoc-release-audit.md) |
+
+Next unused sequence is `0005`.

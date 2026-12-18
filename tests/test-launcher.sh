@@ -91,6 +91,12 @@ expect_refusal "database port equal to the HTTPS port" "INVENTREE_DB_HOST_PORT m
 write_local "INVENTREE_DB_PASSWORD=$dummy_pw" "INVENTREE_DB_HOST_PORT=5432x"
 expect_refusal "database port that is not a number" "INVENTREE_DB_HOST_PORT must be empty or a port number" up
 
+write_local "INVENTREE_DB_PASSWORD=$dummy_pw" "ITREE_UID=0" "ITREE_GID=0"
+expect_refusal "containers as root (ITREE_UID=0)" "ITREE_UID is 0 (root)" up
+
+write_local "INVENTREE_DB_PASSWORD=$dummy_pw" "ITREE_GID=staff"
+expect_refusal "a group id that is not a number" "ITREE_GID must be a numeric id" up
+
 write_local "INVENTREE_DB_PASSWORD=$dummy_pw"
 expect_refusal "unknown command does not start the stack" "Unknown command: upp" upp
 expect_refusal "--dev with another command" "--dev is only valid with up or check" down --dev
@@ -139,6 +145,54 @@ case " $server_env " in
   *" INVENTREE_SITE_URL "*" ITREE_RUNTIME_ENV_FILE "*) ok "server reads the runtime env as env_file" ;;
   *) ko "server environment: $server_env" ;;
 esac
+
+# Data ownership: every container runs as the user who runs make, so the
+# whole data volume belongs to that user. Server and worker start as root only
+# to open /root and drop to the same ids with setpriv.
+owner="$(id -u):$(id -g)"
+users="$(compose_json | python3 -I -c '
+import json, sys
+for name, svc in sorted(json.load(sys.stdin)["services"].items()):
+    entry = " ".join(svc.get("entrypoint") or [])
+    print(name, svc.get("user", "-"), "drop" if "setpriv --reuid=" in entry else "-")
+')"
+show "$users"
+want_users="$(printf '%s %s -\n' "$ITREE_SVC_CACHE" "$owner" "$ITREE_SVC_DB" "$owner" "$ITREE_SVC_PROXY" "$owner")"
+if grep -qx "ITREE_UID='$(id -u)'" "$runtime_env" && grep -qx "ITREE_GID='$(id -g)'" "$runtime_env" \
+  && [ "$(printf '%s\n' "$users" | grep -v "^inventree-\(server\|worker\) - drop$")" = "$want_users" ] \
+  && [ "$(compose_json | grep -o "setpriv --reuid=$(id -u) --regid=$(id -g) " | wc -l)" -eq 2 ]; then
+  ok "every container runs as $owner (server and worker drop to it from root)"
+else
+  ko "container users (runtime env: $(grep '^ITREE_[UG]ID=' "$runtime_env" | tr '\n' ' '))"
+fi
+# The server repeats the image command (an entrypoint override clears it); a
+# pin change must not leave it behind. Read-only "docker image inspect".
+cmd_check="$(compose_json | python3 -I -c '
+import json, subprocess, sys
+svc = json.load(sys.stdin)["services"][sys.argv[2]]
+found = subprocess.run([sys.argv[1], "image", "inspect", "-f", "{{json .Config.Cmd}}", svc["image"]],
+                       capture_output=True, text=True, check=False)
+if found.returncode != 0:
+    print("missing")
+else:
+    norm = lambda c: [part.replace("$$", "$") for part in c]
+    print("same" if norm(svc["command"]) == norm(json.loads(found.stdout)) else "differs: %s" % found.stdout.strip())
+' "$real_docker" "$ITREE_SVC_SERVER")"
+case "$cmd_check" in
+  same) ok "the server command in docker-compose.yml equals the pinned image command" ;;
+  missing) echo "SKIP  server command check; the pinned InvenTree image is not in the local store" ;;
+  *) ko "the server command no longer matches the pinned image: $cmd_check" ;;
+esac
+write_local "INVENTREE_DB_PASSWORD=$dummy_pw" "ITREE_UID=4321" "ITREE_GID=4322"
+run_launcher check
+if [ "$rc" -eq 0 ] && [ "$(compose_json | grep -c '4321:4322\|--reuid=4321 --regid=4322')" -eq 5 ]; then
+  ok "ITREE_UID and ITREE_GID in .env choose the ids of all five containers"
+else
+  ko "explicit ITREE_UID/ITREE_GID (exit $rc)"
+  show "$out"
+fi
+write_local "INVENTREE_DB_PASSWORD=$dummy_pw"
+run_launcher check
 
 # A missing data directory (an unmounted disk) stops the stack instead of
 # starting it empty somewhere else.
