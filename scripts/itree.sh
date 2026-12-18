@@ -22,6 +22,8 @@ project_root="$(dirname -- "$script_dir")"
 . "$project_root/scripts/lib/images.sh"
 # shellcheck source=scripts/lib/secrets.sh
 . "$project_root/scripts/lib/secrets.sh"
+# shellcheck source=scripts/lib/verify.sh
+. "$project_root/scripts/lib/verify.sh"
 
 usage() {
   cat <<USAGE
@@ -30,7 +32,8 @@ Usage: scripts/$(basename "$0") <command> [--dev]   (usually through make)
 Commands:
   init                 Create .env from .env.example with a random database
                        password (refuses if .env exists)
-  up [--dev]           Validate the configuration and start or update the stack
+  up [--dev]           Validate the configuration, start or update the stack,
+                       wait until it is healthy and collect the static files
   check [--dev]        Validate the configuration and run "docker compose config"
                        without starting anything
   down                 Stop and remove the containers; removes the runtime env,
@@ -42,6 +45,11 @@ Commands:
                        save it to .env and restart server and worker
   export-ca [FILE]     Copy the internal CA root certificate (TLS mode
                        "internal") to FILE (default: ITREE_DATA_DIR/$ITREE_CA_EXPORT_NAME)
+  verify [--dev] [CA_FILE]
+                       Check over the site URL that the running instance serves
+                       its API (pinned version) and its web UI bundle; needs
+                       curl; read-only (CA_FILE: CA to trust instead of the
+                       exported internal CA or the system trust store)
   version              Show pinned image versions and the deployed version
   prune-images         Remove InvenTree images and cached tarballs of old pins
   help                 Show this help
@@ -50,7 +58,7 @@ Options:
   --dev   Development start: skips the password checks, forces the bind
           address to $ITREE_LOOPBACK_ADDR and, if needed, the site URL to
           http://localhost:<INVENTREE_HTTP_PORT>. Never use for a working
-          instance.
+          instance. With verify: check the site URL that up --dev serves.
 USAGE
 }
 
@@ -69,7 +77,7 @@ provision_dirs() {
     created=true
   fi
   if [ "$created" = true ]; then
-    # PostgreSQL runs as another user and must traverse the volume.
+    # Explicit mode, independent of the umask (ITREE_VOLUME_MODE).
     chmod "$ITREE_VOLUME_MODE" "$ITREE_VOLUME_ROOT"
   fi
   for dir in $ITREE_VOLUME_DIRS; do
@@ -109,21 +117,51 @@ render_for_start() {
   fi
 }
 
+# collect_static: copy the static files of the running server image (web UI
+# bundle, images, plugin assets) into the instance's static directory, which
+# the proxy serves read-only. The image does not do it on start, and
+# INVENTREE_AUTO_UPDATE only runs migrations; without these files the web UI
+# shows INVE-E1. --clear (the default of "invoke static", explicit here)
+# removes the files of an earlier image first, so the directory always matches
+# the pinned one. Idempotent; exits on failure. The command logs every plugin
+# at INFO level, so its output is shown only when it fails.
+collect_static() {
+  local output
+  log "Collecting static files in $ITREE_CT_SERVER (invoke static --clear)"
+  if output="$(itree_compose exec -T --user "$(itree_owner)" "$ITREE_SVC_SERVER" invoke static --clear 2>&1)"; then
+    log "Static files collected into $ITREE_VOLUME_ROOT/static"
+  else
+    printf '%s\n' "$output" | tail -n "$ITREE_STATIC_LOG_TAIL" 1>&2
+    err "ERROR: static file collection failed (step: invoke static in $ITREE_CT_SERVER)."
+    err "The web UI shows INVE-E1 until it succeeds; the API is not affected."
+    err "Retry with: make up    (or by hand: docker exec -u $(itree_owner) $ITREE_CT_SERVER invoke static --clear)"
+    exit 1
+  fi
+}
+
 cmd_up() {
   require_tools
   render_for_start "$1" || exit 1
+  itree_require_plain_ids
   provision_dirs
   preload_images
+  itree_require_own_data
   log "Starting InvenTree stack from $project_root"
-  itree_compose up -d --remove-orphans
+  if ! itree_compose up -d --remove-orphans --wait; then
+    err "ERROR: the stack did not become healthy (step: docker compose up --wait); static files were not collected."
+    err "Check: make status; make logs SERVICE=$ITREE_SVC_SERVER. Then run make up again."
+    exit 1
+  fi
+  collect_static
   print_summary
-  log "InvenTree is starting at $(cfg_get INVENTREE_SITE_URL)"
+  log "InvenTree is running at $(cfg_get INVENTREE_SITE_URL)"
 }
 
 cmd_check() {
   require_tools
   render_for_start "$1" || exit 1
   itree_compose config --quiet
+  itree_require_plain_ids
   print_summary
   log "Configuration OK (nothing was started)."
 }
@@ -142,8 +180,10 @@ cmd_down() {
 cmd_db_up() {
   require_tools
   itree_render lenient || exit 1
+  itree_require_plain_ids
   provision_dirs
   ensure_image "$(itree_image_repo POSTGRES)" "$(cfg_get POSTGRES_TAG)" "$(cfg_get POSTGRES_DIGEST)"
+  itree_require_own_data
   itree_compose up -d --no-deps --wait "$ITREE_SVC_DB"
   log "Database container $ITREE_CT_DB is running; nothing else was started."
 }
@@ -217,19 +257,19 @@ main() {
   done
   case "$cmd" in
     help | -h | --help) usage; exit 0 ;;
-    init | up | check | down | db-up | ps | logs | rotate-db-password | export-ca | version | prune-images) ;;
+    init | up | check | down | db-up | ps | logs | rotate-db-password | export-ca | verify | version | prune-images) ;;
     *)
       err "Unknown command: $cmd"
       usage 1>&2
       exit 2
       ;;
   esac
-  if [ "$dev" = true ] && [ "$cmd" != up ] && [ "$cmd" != check ]; then
-    err "--dev is only valid with up or check"
+  if [ "$dev" = true ] && [ "$cmd" != up ] && [ "$cmd" != check ] && [ "$cmd" != verify ]; then
+    err "--dev is only valid with up, check or verify"
     exit 2
   fi
   case "$cmd" in
-    export-ca | logs) max_args=1 ;;
+    export-ca | logs | verify) max_args=1 ;;
   esac
   if [ "${#rest[@]}" -gt "$max_args" ]; then
     err "Unexpected argument: ${rest[$max_args]}"
@@ -249,6 +289,7 @@ main() {
     logs) cmd_logs ${rest[@]+"${rest[@]}"} ;;
     rotate-db-password) cmd_rotate_db_password ;;
     export-ca) cmd_export_ca ${rest[@]+"${rest[@]}"} ;;
+    verify) itree_verify "$dev" ${rest[@]+"${rest[@]}"} ;;
     version) cmd_version ;;
     prune-images) cmd_prune_images ;;
   esac

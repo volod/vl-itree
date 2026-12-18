@@ -39,6 +39,7 @@ itree_render() {
   render_tls
   render_hosts
   render_secrets
+  render_owner
   render_computed
 
   # Every value goes into the runtime env inside single quotes.

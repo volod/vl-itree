@@ -34,6 +34,16 @@
 #   instance can run on the same host. Service names stay fixed.
 # - Server and worker read the runtime env as env_file; its path follows
 #   ITREE_DATA_DIR.
+# - Every container runs as ITREE_UID:ITREE_GID (default: the user who runs
+#   make), so the data volume belongs to that user instead of root and the
+#   image users of PostgreSQL and Redis. Server and worker start as root only
+#   to open /root (where the image keeps its Python packages) and drop to
+#   that user before init.sh; they repeat the image CMD and set HOME=/tmp and
+#   PYTHONUSERBASE=/root/.local.
+# - Every container runs with no-new-privileges: no process gains a privilege
+#   after the container starts, so a setuid-root binary of an image (su,
+#   mount, passwd, ...) or a file capability grants the container user
+#   nothing new. The drop from root to that user still works.
 #
 # Service names, container ports, the 127.0.0.1 HTTP binding, PGDATA and the
 # volume mounts are mirrored in scripts/lib/config.sh; change both together
@@ -45,6 +55,9 @@ services:
     inventree-db:
         image: postgres:${POSTGRES_TAG:?run via make}@${POSTGRES_DIGEST:?run via make}
         container_name: ${ITREE_CT_DB:?run via make}
+        user: "${ITREE_UID:?run via make}:${ITREE_GID:?run via make}"
+        security_opt:
+            - no-new-privileges:true
         expose:
             - ${INVENTREE_DB_PORT:?run via make}/tcp
         environment:
@@ -72,6 +85,9 @@ services:
     inventree-cache:
         image: redis:${REDIS_TAG:?run via make}@${REDIS_DIGEST:?run via make}
         container_name: ${ITREE_CT_CACHE:?run via make}
+        user: "${ITREE_UID:?run via make}:${ITREE_GID:?run via make}"
+        security_opt:
+            - no-new-privileges:true
         # Disable disk persistence to avoid permission errors on Windows bind mounts.
         # The /data volume is retained for layout consistency (#11100); cache data is ephemeral.
         command: redis-server --save "" --appendonly no
@@ -96,6 +112,24 @@ services:
     inventree-server:
         image: inventree/inventree:${INVENTREE_TAG:?run via make}@${INVENTREE_DIGEST:?run via make}
         container_name: ${ITREE_CT_SERVER:?run via make}
+        security_opt:
+            - no-new-privileges:true
+        # The image keeps its Python packages under /root/.local behind a 0700
+        # /root, so it cannot start as another user. It starts as root, opens
+        # /root for traversal in this container's own layer, and drops to
+        # ITREE_UID:ITREE_GID with setpriv before init.sh, so every file it
+        # writes belongs to that user. Overriding the entrypoint clears the
+        # image CMD, so the command repeats it.
+        entrypoint:
+            - /bin/sh
+            - -c
+            - chmod o+x /root && exec setpriv --reuid=${ITREE_UID:?run via make} --regid=${ITREE_GID:?run via make} --clear-groups /bin/bash ./init.sh "$$@"
+            - itree-drop-root
+        # Upstream CMD of the 1.7.6 image (docker image inspect .Config.Cmd).
+        command:
+            - sh
+            - -c
+            - exec gunicorn -c ./gunicorn.conf.py InvenTree.wsgi -b $${INVENTREE_WEB_ADDR}:$${INVENTREE_WEB_PORT} --chdir $${INVENTREE_BACKEND_DIR}/InvenTree
         # Only change this port if you understand the stack.
         expose:
             - ${INVENTREE_WEB_PORT:?run via make}
@@ -108,6 +142,10 @@ services:
             - ${ITREE_RUNTIME_ENV_FILE:?run via make}
         environment:
             INVENTREE_SERVER: http://inventree-server:${INVENTREE_WEB_PORT}
+            # HOME (/root) is not writable for ITREE_UID; init.sh writes a git
+            # config there. The packages stay in /root/.local.
+            HOME: /tmp
+            PYTHONUSERBASE: /root/.local
         volumes:
             # Data volume must map to /home/inventree/data
             - type: bind
@@ -132,12 +170,23 @@ services:
     inventree-worker:
         image: inventree/inventree:${INVENTREE_TAG:?run via make}@${INVENTREE_DIGEST:?run via make}
         container_name: ${ITREE_CT_WORKER:?run via make}
+        security_opt:
+            - no-new-privileges:true
+        # Drops from root to ITREE_UID:ITREE_GID like the server.
+        entrypoint:
+            - /bin/sh
+            - -c
+            - chmod o+x /root && exec setpriv --reuid=${ITREE_UID:?run via make} --regid=${ITREE_GID:?run via make} --clear-groups /bin/bash ./init.sh "$$@"
+            - itree-drop-root
         command: invoke worker
         depends_on:
             inventree-server:
                 condition: service_healthy
         env_file:
             - ${ITREE_RUNTIME_ENV_FILE:?run via make}
+        environment:
+            HOME: /tmp
+            PYTHONUSERBASE: /root/.local
         volumes:
             # Data volume must map to /home/inventree/data
             - type: bind
@@ -158,6 +207,9 @@ services:
     # https://hub.docker.com/_/caddy
     inventree-proxy:
         container_name: ${ITREE_CT_PROXY:?run via make}
+        user: "${ITREE_UID:?run via make}:${ITREE_GID:?run via make}"
+        security_opt:
+            - no-new-privileges:true
         image: caddy:${CADDY_TAG:?run via make}@${CADDY_DIGEST:?run via make}
         restart: always
         depends_on:

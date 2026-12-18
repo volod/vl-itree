@@ -13,6 +13,7 @@ InvenTree/
 
 # vl-itree 1.x runtime paths, until they are moved (docs/upgrade.md)
 .env.local
+
 inventree-volume/
 inventree-dump/
 docker-images/
@@ -30,3 +31,4 @@ Thumbs.db
 .idea/
 .vscode/
 .codex-history/
+.claude-code-history/

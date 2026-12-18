@@ -20,8 +20,8 @@ set -euo pipefail
 #
 # The database is read through the container's local socket as the database
 # owner, so no password is passed on any command line or written anywhere.
-# Data-directory files are read inside the database container because the
-# InvenTree container creates them as root.
+# Data-directory files are read inside the database container, which runs as
+# the owner of the volume (ITREE_UID:ITREE_GID, docs/configuration.md).
 #
 # File names, lists and service names: scripts/lib/config.sh
 # Procedure and restore: docs/backup-restore.md
@@ -101,6 +101,8 @@ ensure_db_running() {
     return 0
   fi
   log "Starting the database container for pg_dump"
+  itree_require_plain_ids
+  itree_require_own_data
   started_db=true
   itree_compose up -d --no-deps --wait "$ITREE_SVC_DB" >/dev/null
 }

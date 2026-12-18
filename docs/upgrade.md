@@ -1,11 +1,56 @@
 # Upgrade
 
-How to move a vl-itree 1.x checkout to the 2.x layout, how to change the
+How to update from vl-itree 2.0.0 to 2.1.0, how to move a vl-itree 1.x
+checkout to the 2.x layout, how to change the
 pinned InvenTree version safely, the PostgreSQL major version policy, the
 InvenTree release-note items from 1.0.7 to 1.7.6, and the one-time migration
 of an instance from the scripts before vl-itree.
 
 Back to the [README](../README.md).
+
+## From 2.0.0 to 2.1.0
+
+InvenTree, the images and the data format stay the same. Two things change
+([2.1.0 release notes](release-notes/v2.1.0.md)):
+
+- `make up` collects the static files, so a web UI that showed INVE-E1 loads.
+- Containers run as the user who runs `make` (`ITREE_UID`, `ITREE_GID`), so
+  the data volume must belong to that user. A volume written by 2.0.0 holds
+  files of root and of the image users of PostgreSQL and Redis; `make up`
+  refuses it and changes nothing.
+
+With the 2.0.0 checkout, stop the stack, update the checkout (`git pull`, or
+check out the `v2.1.0` tag), then run one of the two:
+
+```bash
+# Keep the data
+make down && sudo chown -R "$(id -u):$(id -g)" .data/volume && make up
+```
+```bash
+# Or start fresh: deletes the database, the secret key and the CA
+make down && sudo rm -rf .data/volume && make up
+```
+Without `sudo`, keep the data with the same `chown` in a container of the
+pinned Redis image, which is already on the host (run it in the checkout):
+
+```bash
+make down && docker run --rm --network none --user 0:0 --entrypoint chown \
+  -v "$PWD/.data/volume:/v" "redis@$(sed -n 's/^REDIS_DIGEST=//p' docker/versions.env)" \
+  -R "$(id -u):$(id -g)" /v && make up
+```
+Then run `make verify` (with the CA exported earlier, or `make export-ca`
+first). Keeping the data needs no backup step: only the owner of the files changes;
+the database, the secret key, the CA and the API tokens stay as they are. Use
+your `ITREE_DATA_DIR` if you moved it. From now on run manual commands in the
+server or worker as that user (`docker exec -u "$(id -u):$(id -g)" ...`; see
+[Data ownership](configuration.md#data-ownership)).
+
+This upgrade was run end to end on a throwaway 2.0.0 instance with data and an
+API token in [record 0009](impl/records/0009-upgrade-path-pre-release-audit-v2-1-0.md):
+`make up` refused the old volume and changed nothing; after the `chown` it
+started in about 40 seconds, `make verify` passed with the CA exported under
+2.0.0, the old token and the data were still there, and nothing under the
+volume belonged to another user.
 
 ## From 1.x to 2.0
 
@@ -20,7 +65,7 @@ root. Move them once, in this order:
 # 1. With the 1.x checkout: stop the stack (removes the generated .env)
 bash run-itree.sh down
 
-# 2. Update the checkout to 2.x (git pull, or check out the v2.0.0 tag)
+# 2. Update the checkout to 2.x (git pull, or check out the latest v2.x tag)
 
 # 3. Move the owner settings and the runtime data
 mv .env.local .env
@@ -36,8 +81,9 @@ make up
 ```
 `mv` within one file system only renames, so the PostgreSQL files keep their
 owner. To put the data on another disk, set `ITREE_DATA_DIR` in `.env` and
-move the directories there with `sudo mv` (`pgdb/` belongs to the
-container's postgres user). Because the containers, the network and the
+move the directories there with `sudo mv` (data from 1.x belongs to root
+and the container users; see [Data ownership](configuration.md#data-ownership)
+for what 2.1 expects). Because the containers, the network and the
 internal CA are the same, clients keep working: same URL, same CA, same API
 tokens. A named instance (`ITREE_INSTANCE`) is moved the same way in its own
 checkout.
@@ -67,15 +113,16 @@ offline backup**:
    `ITREE_CADDYFILE_UPSTREAM_TAG` and `ITREE_CADDYFILE_UPSTREAM_SHA256` in
    `scripts/lib/config.sh`. Run `make ci`.
 3. `make up`, and let migrations run: `make logs SERVICE=inventree-server`.
-   A large jump can take minutes. If `up` reports the server unhealthy while
+   A large jump can take minutes. `up` waits until every container is
+   healthy and then collects the static files of the new image (removing
+   those of the old one). If `up` reports the server unhealthy while
    migrations are still running, wait for them to finish and run `make up`
    again.
-4. Confirm the version over the HTTPS URL. `GET /api/` needs no login:
-   ```bash
-   curl --cacert .data/root-ca.crt -s https://inventree.lan:8443/api/ | python3 -m json.tool | grep -E '"(version|apiVersion)"'
-   ```
-   Expect `"version": "1.7.6"` and `"apiVersion": 570`. Then log in
-   through the web UI and check the owner's usual workflows.
+4. Confirm the version and the web UI over the site URL: `make verify`
+   ([Commands](configuration.md#commands)). It passes only when `GET /api/`
+   reports the pinned version (for 1.7.6: API version 570) and the web UI
+   bundle loads. Then log in through the web UI and check the owner's usual
+   workflows.
 5. Keep the backup until the owner's checks pass. To roll back, restore that
    backup with the previous pin. After the checks pass, `make prune-images`
    removes the image of the previous pin.

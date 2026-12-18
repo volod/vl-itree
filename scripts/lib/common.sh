@@ -323,3 +323,5 @@ sha256_file() {
 . "$itree_lib_dir/instance.sh"
 # shellcheck source=scripts/lib/render.sh
 . "$itree_lib_dir/render.sh"
+# shellcheck source=scripts/lib/ownership.sh
+. "$itree_lib_dir/ownership.sh"

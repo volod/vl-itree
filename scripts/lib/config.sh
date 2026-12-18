@@ -80,8 +80,9 @@ ITREE_PGDATA_NAME="pgdb"
 # Subdirectories of the volume created before the first start (relative to
 # the volume). Keep in sync: volume mounts in docker-compose.yml.
 ITREE_VOLUME_DIRS="static media redis caddy/data caddy/config caddy/log"
-# The volume must be traversable by the container users: PostgreSQL runs as
-# another user than the owner of the checkout.
+# Mode of a new volume, as in 2.0.x and the restore steps. Every container
+# runs as the owner of the volume, so none needs more; the data directory
+# itself (mode 700) keeps other users out.
 ITREE_VOLUME_MODE=755
 # Backups written by scripts/itree-backup.sh.
 ITREE_BACKUP_NAME="backups"
@@ -113,6 +114,22 @@ ITREE_SVC_PROXY="inventree-proxy"
 # INVENTREE_DB_PORT and INVENTREE_CACHE_PORT; not owner settings.
 ITREE_DB_CONTAINER_PORT=5432
 ITREE_CACHE_CONTAINER_PORT=6379
+
+# Paths of foreign-owned data that "up" names when it refuses the volume
+# (scripts/lib/ownership.sh).
+ITREE_OWNER_SAMPLE=5
+
+# Lines of "invoke static" output that "up" prints when the static file
+# collection fails (on success the output is not shown).
+ITREE_STATIC_LOG_TAIL=40
+
+# "verify" (scripts/lib/verify.sh): seconds a single request may take, the
+# paths it requests over the site URL, and the pattern of the web UI bundle
+# that the web UI page names (a path under /static/).
+ITREE_VERIFY_TIMEOUT=15
+ITREE_VERIFY_API_PATH="/api/"
+ITREE_VERIFY_WEB_PATH="/web/"
+ITREE_VERIFY_ASSET_PATTERN="/static/[^\"' <>]*/index-[A-Za-z0-9_-]+\\.js"
 
 # Instance names. With ITREE_INSTANCE empty (the default instance) the Compose
 # project is "docker", the name earlier versions used, and each container is
