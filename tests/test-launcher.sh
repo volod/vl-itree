@@ -165,6 +165,21 @@ if grep -qx "ITREE_UID='$(id -u)'" "$runtime_env" && grep -qx "ITREE_GID='$(id -
 else
   ko "container users (runtime env: $(grep '^ITREE_[UG]ID=' "$runtime_env" | tr '\n' ' '))"
 fi
+# No container gains privileges after it starts: a setuid-root binary of an image (su, mount,
+# ...) or a file capability grants the container user nothing (record 0010). The overlays
+# must not change the option.
+nnp_missing="$(compose_json | python3 -I -c '
+import json, sys
+for name, svc in sorted(json.load(sys.stdin)["services"].items()):
+    if "no-new-privileges:true" not in (svc.get("security_opt") or []):
+        print(name)
+' | tr '\n' ' ')"
+nnp_overlay="$(grep -l 'security_opt' "$copy"/docker/docker-compose.*.yml 2>/dev/null || true)"
+if [ -z "$nnp_missing$nnp_overlay" ]; then
+  ok "every container runs with no-new-privileges (no overlay changes it)"
+else
+  ko "no-new-privileges missing for: ${nnp_missing:-none}; overlays that set security_opt: ${nnp_overlay:-none}"
+fi
 # The server repeats the image command (an entrypoint override clears it); a
 # pin change must not leave it behind. Read-only "docker image inspect".
 cmd_check="$(compose_json | python3 -I -c '

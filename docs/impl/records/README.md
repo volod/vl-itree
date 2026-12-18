@@ -17,5 +17,6 @@ gate and the next action.
 | 0007 | `backup-restore` / `restore-drill-evidence` | [0007-backup-restore-restore-drill-evidence.md](0007-backup-restore-restore-drill-evidence.md) |
 | 0008 | `documentation-integrity` / `ci-workflow` | [0008-documentation-integrity-ci-workflow.md](0008-documentation-integrity-ci-workflow.md) |
 | 0009 | `upgrade-path` / `pre-release-audit-v2-1-0` | [0009-upgrade-path-pre-release-audit-v2-1-0.md](0009-upgrade-path-pre-release-audit-v2-1-0.md) |
+| 0010 | `validated-configuration` / `no-new-privileges` | [0010-validated-configuration-no-new-privileges.md](0010-validated-configuration-no-new-privileges.md) |
 
-Next unused sequence is `0010`.
+Next unused sequence is `0011`.

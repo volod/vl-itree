@@ -154,6 +154,14 @@ another owner (below).
   command; compare it with `docker image inspect` after a pin change.
 - `up` collects the static files as the same user (`docker compose exec
   --user`).
+- Every container runs with `no-new-privileges` (`security_opt` in
+  `docker-compose.yml`): no process gains a privilege after the container
+  starts. The InvenTree and PostgreSQL images ship setuid-root programs
+  (`su`, `mount`, `passwd`, ...); started by the container user, also from
+  `docker exec -u`, they run as that user without capabilities instead of
+  as root, and file capabilities grant nothing either. The drop from root in
+  server and worker still works, and a `docker exec` without `-u` into them
+  is still root. Measured in [record 0010](impl/records/0010-validated-configuration-no-new-privileges.md).
 - Installing InvenTree plugins with pip (`plugins.txt`) needs a writable
   package location: set `INVENTREE_PY_ENV=/home/inventree/data/env` in
   `.env`, and `init.sh` creates a virtual environment in the volume.

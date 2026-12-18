@@ -40,8 +40,8 @@ application code. The [specification](docs/design/spec.md) owns what the project
 - Bash: `set -euo pipefail`, ShellCheck clean at style level, configuration parsed as text and
   never sourced or `eval`ed. New shared functions in `scripts/lib/` use the `itree_` prefix.
 - Aim to keep tracked shell files at or below about 250 lines; split only at a clear seam.
-- Every container runs as `ITREE_UID:ITREE_GID` and every file under the data volume belongs to
-  that user. Never add a service or a step that writes the volume as root, and never chown or
+- Every container runs as `ITREE_UID:ITREE_GID` with `no-new-privileges`, and every file under
+  the data volume belongs to that user. Never add a service or a step that writes the volume as root, and never chown or
   delete data silently: refuse and tell the owner.
 - Deviations from the upstream Compose recipe and Caddyfile are listed in the file header or kept
   in marked `vl-itree: begin/end` blocks.

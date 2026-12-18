@@ -80,7 +80,8 @@ Caddyfile that differs from upstream outside marked blocks.
 
 One defaults file, owner overrides in `.env`, credentials from the environment, and a rendered
 runtime env. Containers run as `ITREE_UID:ITREE_GID` (default: the user who runs `make`; root is
-refused). Weak or placeholder passwords, a non-loopback bind with `http://`, port and URL
+refused) with `no-new-privileges`, so no setuid or file-capability binary of an image raises a
+process of that user. Weak or placeholder passwords, a non-loopback bind with `http://`, port and URL
 mismatches and unknown keys are refused or flagged before start. Evaluation: the launcher suite
 covers each refusal and the accepted configurations.
 

@@ -48,7 +48,8 @@ read from `docker/defaults.env`, never repeated in the tests.
   `ITREE_INSTANCE` renames both; every container runs as the current user
   (`user:` for database, cache and proxy, a `setpriv` drop from root for
   server and worker), and `ITREE_UID`/`ITREE_GID` in `.env` change all
-  five; the server `command:` equals the pinned image command (read-only
+  five; every container runs with `no-new-privileges` and no overlay
+  changes it; the server `command:` equals the pinned image command (read-only
   `docker image inspect`, skipped when the image is not local); every `VOLUME`
   of every pinned image is a mount target, so no start
   leaves an anonymous volume (read-only `docker image inspect`; skipped for

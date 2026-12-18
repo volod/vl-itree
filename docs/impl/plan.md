@@ -12,31 +12,7 @@ next task per lane.
 
 ## Agent Implementation Tasks
 
-### Validated configuration -- `validated-configuration`
-
-#### no-new-privileges (optional)
-
-Every container process runs as `ITREE_UID:ITREE_GID`, but the InvenTree and PostgreSQL images
-ship setuid-root binaries (`su`, `mount`, `passwd`, `chsh` and others;
-[record 0009](records/0009-upgrade-path-pre-release-audit-v2-1-0.md)). Nothing stops a process of
-the container user from executing one. Root has no password in these images, so no path back to
-root inside a container is known, but the stack does not forbid it either.
-
-- Serves: `validated-configuration` -- [Validated configuration](../design/spec.md#validated-configuration)
-- Agent status: RUN NEEDED
-- Dependencies: a throwaway instance
-  ([testing](../guide/testing.md#integration-checks-with-containers)).
-- Outcome: every service runs with `security_opt: no-new-privileges:true`, so a setuid or
-  file-capability binary grants nothing; or the record says which service cannot, and why.
-- Scope boundary: that option in `docker/docker-compose.yml`, listed as a deviation in its
-  header, and its test; no capability, seccomp or AppArmor tuning, no image change.
-- Execution path: `docker/docker-compose.yml`; `tests/test-launcher.sh` (every service sets the
-  option); a throwaway instance.
-- Acceptance gates: the offline test fails without the option; on a throwaway instance
-  `make up`, `make verify`, `make backup` and `make rotate-db-password` pass, also with an HTTPS
-  port below 1024 (Caddy no longer gets its file capability), and `su` as the container user
-  fails; `make ci`.
-- Documentation target: [Data ownership](../configuration.md#data-ownership).
+No open tasks.
 
 ## Human-Assisted Tasks
 
@@ -44,11 +20,14 @@ root inside a container is known, but the stack does not forbid it either.
 
 #### release-v2-1-0
 
-The 2.1.0 changes are committed on branch `vli-04-static` and pushed, except the CI workflow and
-the audit fixes ([record 0008](records/0008-documentation-integrity-ci-workflow.md),
-[record 0009](records/0009-upgrade-path-pre-release-audit-v2-1-0.md)), which wait in the working
-tree for owner review. Nothing is merged, tagged or released, so KN cannot pin 2.1.0. The release
-audit (record 0009) says go. The CI workflow has not run on GitHub yet.
+The 2.1.0 changes, with the CI workflow and the release audit
+([record 0008](records/0008-documentation-integrity-ci-workflow.md),
+[record 0009](records/0009-upgrade-path-pre-release-audit-v2-1-0.md)), are committed and pushed on
+branch `vli-04-static`. The `no-new-privileges` hardening
+([record 0010](records/0010-validated-configuration-no-new-privileges.md)) came after the audit,
+with its own throwaway-instance run, and waits in the working tree for owner review. Nothing is
+merged, tagged or released, so KN cannot pin 2.1.0. The audit says go. The CI workflow has not
+run on GitHub yet: it starts with the pull request.
 
 - Serves: `upgrade-path` -- [Upgrade path](../design/spec.md#upgrade-path)
 - Agent status: HUMAN-GATED
