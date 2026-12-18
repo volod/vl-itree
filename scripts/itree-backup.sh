@@ -101,6 +101,7 @@ ensure_db_running() {
     return 0
   fi
   log "Starting the database container for pg_dump"
+  itree_require_plain_ids
   itree_require_own_data
   started_db=true
   itree_compose up -d --no-deps --wait "$ITREE_SVC_DB" >/dev/null

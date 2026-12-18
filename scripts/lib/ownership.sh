@@ -30,6 +30,49 @@ itree_owner() {
   printf '%s:%s\n' "$(cfg_get ITREE_UID)" "$(cfg_get ITREE_GID)"
 }
 
+# itree_docker_userns: how the Docker daemon maps container ids to host ids,
+# from the security options of "docker info": "rootless", "userns-remap", or
+# empty for the plain mapping (container id N is host id N). Empty as well
+# when docker info cannot be read: the start that follows fails on its own.
+itree_docker_userns() {
+  local opts
+  opts="$(docker info --format '{{json .SecurityOptions}}' 2>/dev/null)" || return 0
+  case "$opts" in
+    *'"name=rootless'*) printf 'rootless\n' ;;
+    *'"name=userns'*) printf 'userns-remap\n' ;;
+  esac
+}
+
+# itree_require_plain_ids: refuse a Docker daemon that maps container ids to
+# other host ids, before anything is created, pulled or started. There the
+# data cannot belong to ITREE_UID:ITREE_GID (record 0006):
+# - rootless: only container root maps to the user, and PostgreSQL refuses
+#   to run as root, so its data would belong to a subordinate id;
+# - userns-remap: every container id, root included, maps to a subordinate
+#   id. Opting the containers out (userns_mode: host) would undo the
+#   isolation the owner configured, so vl-itree does not do it.
+# Without the refusal the database fails its health check after a timeout,
+# because the container user cannot write the volume.
+itree_require_plain_ids() {
+  local mode owner how
+  mode="$(itree_docker_userns)"
+  [ -n "$mode" ] || return 0
+  owner="$(itree_owner)"
+  how="with $mode"
+  if [ "$mode" = rootless ]; then how=rootless; fi
+  err "ERROR: the Docker daemon runs $how, which vl-itree does not support. Nothing was created or started."
+  if [ "$mode" = rootless ]; then
+    err "Under rootless Docker only container root maps to your user; the container id $owner is a subordinate id of the host."
+    err "PostgreSQL refuses to run as root, so its data could never belong to you."
+    err "Use the system Docker daemon with your user in the docker group (unset DOCKER_HOST, or: docker context use default)."
+  else
+    err "With userns-remap every container id, root included, maps to a subordinate id of the host, so no container can write files of $owner."
+    err "Use a Docker daemon without \"userns-remap\" in its daemon.json. vl-itree does not opt its containers out (userns_mode: host): that would undo the isolation the daemon is configured for."
+  fi
+  err "See docs/configuration.md, section 'Data ownership'."
+  exit 1
+}
+
 # itree_foreign_entries: print up to ITREE_OWNER_SAMPLE paths of the data
 # volume (relative to it, the volume itself as ".") whose owner or group
 # differs from ITREE_UID:ITREE_GID. A directory the current user cannot read

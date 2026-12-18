@@ -149,6 +149,20 @@ if [ -z "$leaked" ]; then
 else
   ko "the docker shim let calls through:$leaked"
 fi
+leaked=""
+if [ "$(PATH="$work/bin:$PATH" docker info --format '{{json .SecurityOptions}}')" != '["name=seccomp,profile=builtin","name=cgroupns"]' ]; then
+  leaked=" [info]"
+fi
+printf '["name=rootless"]\n' >"$work/docker-info"
+if [ "$(PATH="$work/bin:$PATH" docker info)" != '["name=rootless"]' ]; then
+  leaked="$leaked [info from docker-info]"
+fi
+rm -f "$work/docker-info"
+if [ -z "$leaked" ]; then
+  ok "the docker shim answers docker info itself (plain daemon, or the test's docker-info)"
+else
+  ko "the docker shim let calls through:$leaked"
+fi
 if [ "$have_compose" = true ]; then
   if PATH="$work/bin:$PATH" docker compose -f "$copy/docker/docker-compose.yml" config --services >/dev/null 2>&1 \
     || [ "$?" -ne 99 ]; then

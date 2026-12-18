@@ -9,7 +9,10 @@ host.
 
 ### Prerequisites
 
-- Docker and Docker Compose v2.20 or newer (`docker compose`), GNU make.
+- Docker and Docker Compose v2.20 or newer (`docker compose`), GNU make. A
+  rootful daemon without `userns-remap`, with your user in the `docker` group;
+  rootless Docker is refused
+  ([why](docs/configuration.md#rootless-docker-and-userns-remap)).
 - `openssl` (optional, used to check owner-supplied certificates and print
   fingerprints).
 - `curl` (optional, used only by `make verify`).

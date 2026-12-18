@@ -47,3 +47,34 @@ files at start.
 
 - `INVENTREE_AUTO_UPDATE=True` -- read in the 1.7.6 source: migrations only.
 - `invoke update` in `up` -- also migrates and backs up, which the stack already handles.
+
+## `rootless-docker-ownership` -- can the data belong to the user under rootless Docker or userns-remap?
+
+### Question
+
+With rootless Docker or `userns-remap`, container ids map to subordinate host ids. Can the
+launcher pick `ITREE_UID:ITREE_GID` so that everything under the data volume still belongs to the
+user who runs `make`?
+
+### Answer
+
+No, for either. Rootless Docker maps only container root to the user, and PostgreSQL refuses to
+run as root (the image's entry point drops to its own user, a subordinate id on the host).
+`userns-remap` maps every container id, root included, to a subordinate id. vl-itree therefore
+refuses both before anything is created or started.
+Evidence: [record 0006](records/0006-stack-lifecycle-rootless-docker-ownership.md).
+
+### Reopening condition
+
+Docker gains a per-container mapping that keeps the user's id (like Podman's `--userns=keep-id`),
+or the specification accepts a database directory that belongs to a subordinate id.
+
+### Do not re-run
+
+- `ITREE_UID=0` under rootless Docker -- PostgreSQL: "root" execution of the PostgreSQL server is
+  not permitted.
+- `userns_mode: host` for every service -- works, but undoes the isolation the owner configured
+  `userns-remap` for; refused by design.
+- Running a rootless daemon on the build host -- needs `newuidmap` (package `uidmap`); measured
+  instead in throwaway `docker:29-dind-rootless` and `docker:29-dind --userns-remap=default`
+  containers.

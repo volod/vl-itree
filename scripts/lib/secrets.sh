@@ -80,6 +80,7 @@ cmd_rotate_db_password() {
   fi
   # Rotation recreates server and worker as ITREE_UID:ITREE_GID; they need a
   # volume that already belongs to them.
+  itree_require_plain_ids
   itree_require_own_data
   pending="$ITREE_SETTINGS_PENDING_FILE"
   if [ -e "$pending" ]; then

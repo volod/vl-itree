@@ -6,8 +6,9 @@
 # checkout:
 # - the tracked files are copied into a throwaway directory;
 # - a "docker" shim on PATH passes only "docker compose version" and
-#   "docker compose ... config" to the real docker and fails on anything else,
-#   so a refused start provably never reached Docker;
+#   "docker compose ... config" to the real docker, answers "docker info"
+#   itself and fails on anything else, so a refused start provably never
+#   reached Docker;
 # - all passwords are dummy values generated per run;
 # - expected defaults are read from docker/defaults.env, never repeated here.
 #
@@ -68,7 +69,13 @@ printf '%s\n' "\$*" >>"$work/docker-calls.log"
 # The compose subcommand is the first argument after the global options and
 # their values. Only "version" and "config" (read-only) reach Docker: the copy
 # uses the default project and container names, so anything else could act on
-# a real stack of this host.
+# a real stack of this host. "info" is answered here and never reaches Docker:
+# the security options of a plain rootful daemon, or what a test wrote to
+# docker-info (scripts/lib/ownership.sh reads them).
+if [ "\${1:-}" = info ]; then
+  cat "$work/docker-info" 2>/dev/null || echo '["name=seccomp,profile=builtin","name=cgroupns"]'
+  exit 0
+fi
 sub=
 orig=("\$@")
 if [ "\${1:-}" = compose ]; then
@@ -143,7 +150,7 @@ no_secret_in_output() {
 
 only_safe_docker_calls() {
   [ ! -f "$work/docker-calls.log" ] && return 0
-  ! grep -Ev '^compose version|(^| )config( |$)' "$work/docker-calls.log" >/dev/null
+  ! grep -Ev '^compose version|(^| )config( |$)|^info ' "$work/docker-calls.log" >/dev/null
 }
 
 # expect_refusal NAME PATTERN ARGS...: the launcher fails with PATTERN, writes

@@ -13,5 +13,6 @@ gate and the next action.
 | 0003 | `adhoc` / `data-ownership` | [0003-adhoc-data-ownership.md](0003-adhoc-data-ownership.md) |
 | 0004 | `adhoc` / `release-audit` | [0004-adhoc-release-audit.md](0004-adhoc-release-audit.md) |
 | 0005 | `stack-lifecycle` / `live-instance-smoke-check` | [0005-stack-lifecycle-live-instance-smoke-check.md](0005-stack-lifecycle-live-instance-smoke-check.md) |
+| 0006 | `stack-lifecycle` / `rootless-docker-ownership` | [0006-stack-lifecycle-rootless-docker-ownership.md](0006-stack-lifecycle-rootless-docker-ownership.md) |
 
-Next unused sequence is `0006`.
+Next unused sequence is `0007`.

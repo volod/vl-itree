@@ -142,6 +142,7 @@ collect_static() {
 cmd_up() {
   require_tools
   render_for_start "$1" || exit 1
+  itree_require_plain_ids
   provision_dirs
   preload_images
   itree_require_own_data
@@ -160,6 +161,7 @@ cmd_check() {
   require_tools
   render_for_start "$1" || exit 1
   itree_compose config --quiet
+  itree_require_plain_ids
   print_summary
   log "Configuration OK (nothing was started)."
 }
@@ -178,6 +180,7 @@ cmd_down() {
 cmd_db_up() {
   require_tools
   itree_render lenient || exit 1
+  itree_require_plain_ids
   provision_dirs
   ensure_image "$(itree_image_repo POSTGRES)" "$(cfg_get POSTGRES_TAG)" "$(cfg_get POSTGRES_DIGEST)"
   itree_require_own_data

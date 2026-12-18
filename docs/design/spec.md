@@ -86,7 +86,8 @@ covers each refusal and the accepted configurations.
 
 ### Stack lifecycle
 
-`up` refuses a data volume with files of another owner, starts the stack, waits until every
+`up` refuses a data volume with files of another owner and a Docker daemon that maps container
+ids to other host ids (rootless, `userns-remap`), where the data cannot belong to the user, starts the stack, waits until every
 container is healthy and collects the static files of the web UI; `check` starts nothing; `down`
 keeps the data; named instances get their own project, containers and data. `verify` proves over
 the site URL that a running instance serves its API at the pinned version and the web UI asset
@@ -96,7 +97,8 @@ speak HTTPS from the host with the operator's trust anchor. Boundary: one host, 
 `verify` makes read-only, unauthenticated requests to this instance only, with no monitoring.
 Evaluation: offline tests of the command sequence and its failure paths; on a throwaway instance,
 `make verify` passes after a fresh `up` and a repeated `up` and fails with an emptied static
-directory, and every process of every container runs as the host user.
+directory, and every process of every container runs as the host user; on a rootless and a
+remapped daemon the starting commands refuse before anything is created.
 
 ### Network and TLS
 

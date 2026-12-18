@@ -172,9 +172,33 @@ the next `make up` refuses. Run them as the data owner:
 docker exec -u "$(id -u):$(id -g)" <instance>-server invoke static --clear
 ```
 
-Not supported yet: rootless Docker and `userns-remap`. There, container ids
-map to subordinate host ids, so the files would belong to those ids instead
-of the user.
+### Rootless Docker and userns-remap
+
+vl-itree needs a rootful Docker daemon without `userns-remap`, where
+container id N is host id N. `check`, `up`, `db-up`, `rotate-db-password`
+and a backup that has to start the database read the daemon's security
+options (`docker info`) and refuse `name=rootless` and `name=userns` before
+anything is created, pulled or started. They follow `DOCKER_HOST` and the
+current Docker context, like every other command. If `docker info` cannot be
+read, the check is skipped and the start reports its own error.
+
+Why no choice of ids works there (measured, record
+[0006](impl/records/0006-stack-lifecycle-rootless-docker-ownership.md)):
+
+- **Rootless Docker** maps only container root to the user; container id
+  1000 becomes a subordinate id such as 100999. PostgreSQL refuses to run as
+  root ("root" execution of the PostgreSQL server is not permitted), and the
+  image's entry point drops to its own user, so the database directory would
+  always belong to a subordinate id.
+- **userns-remap** maps every container id, root included, to a subordinate
+  id (for example 0 to 165536, 1000 to 166536), so no container can write
+  files of the user. Docker can opt a container out (`userns_mode: host`),
+  but that would undo the isolation the daemon was configured for, so
+  vl-itree does not.
+
+Without the refusal, the database container cannot create `pgdb` in the
+volume and `up` fails after the health timeout with only "container is
+unhealthy".
 
 ## Instances
 
@@ -296,6 +320,11 @@ location, then run `make ci` ([testing.md](guide/testing.md)).
   has files of another user, usually from vl-itree 2.0.x or from a restore
   run with `sudo`. Change their owner or start fresh, as the message says
   ([Data ownership](#data-ownership)).
+- **"the Docker daemon runs rootless" or "runs with userns-remap".** Use the
+  system's rootful Docker daemon with your user in the `docker` group: unset
+  `DOCKER_HOST` or run `docker context use default`, or remove
+  `userns-remap` from the daemon's `daemon.json`
+  ([Rootless Docker and userns-remap](#rootless-docker-and-userns-remap)).
 - **Server or worker restarts with "Permission denied".** A pin change may
   have moved the image's packages or changed its command; compare
   `docker image inspect -f '{{.Config.Cmd}}'` of the new image with the

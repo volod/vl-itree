@@ -12,29 +12,6 @@ next task per lane.
 
 ## Agent Implementation Tasks
 
-### Stack lifecycle -- `stack-lifecycle`
-
-#### rootless-docker-ownership (optional)
-
-With rootless Docker or `userns-remap`, container ids map to subordinate host ids, so running the
-containers as `ITREE_UID:ITREE_GID` gives the data to a subordinate id instead of the user (there,
-container root already maps to the user). vl-itree does not detect this setup.
-
-- Serves: `stack-lifecycle` -- [Stack lifecycle](../design/spec.md#stack-lifecycle)
-- Agent status: RUN NEEDED
-- Research: yes
-- Dependencies: a host or VM with rootless Docker; not available on the current build host.
-- Outcome: either the launcher detects rootless or remapped Docker and picks ids that give the
-  data to the user, or it refuses that setup with a clear message; a negative result documents
-  why neither is safe.
-- Scope boundary: detection through `docker info` and the id choice only; no change for rootful
-  Docker.
-- Execution path: `scripts/lib/ownership.sh`, offline tests with a stubbed `docker info`, a run on
-  a rootless host.
-- Acceptance gates: offline tests; on a rootless host a fresh `make up` leaves only files of the
-  user under the data volume; `make ci`.
-- Documentation target: [Data ownership](../configuration.md#data-ownership).
-
 ### Backup and restore -- `backup-restore`
 
 #### restore-drill-evidence
@@ -75,8 +52,8 @@ run the documented 2.0.0 to 2.1.0 upgrade that KN will follow on its existing in
   deviations, pins, ownership, secrets handling, tests, the specification, the plan, the
   current-state pages and the release notes.
 - Scope boundary: review the release, then fix only what blocks it. Every other finding goes to
-  an open or new plan task. Optional tasks (`rootless-docker-ownership`) do not gate the verdict.
-  No new capability, no pin change, no commit or tag.
+  an open or new plan task. Optional tasks do not gate the verdict. No new capability, no pin
+  change, no commit or tag.
 - Execution path: `git diff v2.0.0` and a pass over the [AGENTS.md](../../AGENTS.md) rules;
   re-check the open findings of record 0004. Then run on one throwaway instance: start it from
   the `v2.0.0` worktree, write data and issue an API token, follow

@@ -22,7 +22,8 @@ The suites share the harness `tests/lib.sh`. They run in a throwaway copy of
 the tracked files, with a `docker` shim on `PATH` that allows only
 `compose version` and `compose config`; it reads the compose subcommand after
 the global options, and `tests/test-layout.sh` checks that it refuses every
-other call. The copy uses the default project and container names, so the
+other call. The shim answers `docker info` itself (the security options of a
+plain rootful daemon, or what a test writes) and never passes it to Docker. The copy uses the default project and container names, so the
 shim is what keeps a test from reaching an instance on the same host. The
 launcher suite also checks that every mount is a bind mount with
 `create_host_path: false`. They start, stop and pull no
@@ -68,7 +69,8 @@ read from `docker/defaults.env`, never repeated in the tests.
 used only by this suite. The stub never runs the real docker: it answers
 `compose version`, `image inspect` and `compose config` itself, records
 `compose up` and `compose exec` and answers them with exit codes the test
-sets, and refuses every other call. The suite checks:
+sets, answers `info` with the security options the test sets, and refuses
+every other call. The suite checks:
 - `up` runs `compose up -d --remove-orphans --wait`, then
   `compose exec -T --user <uid>:<gid> inventree-server invoke static --clear`, in this order and
   with no other start call; also with `--dev` and for a named instance
@@ -80,6 +82,10 @@ sets, and refuses every other call. The suite checks:
 - `up`, `db-up` and `rotate-db-password` refuse a volume with files of another owner before any
   start call and name both fixes (the test sets `ITREE_UID` to another id, so
   no root-owned fixture is needed);
+- `check`, `up` and `db-up` refuse a rootless and a remapped daemon (the stub answers
+  `docker info` with the security options measured on each) before the volume is created, an
+  image is inspected or a container started; so do `rotate-db-password` and a backup that has to
+  start the database; an unreadable `docker info` does not block `up`;
 - `check` makes no `up` or `exec` call;
 - the stub refuses unknown calls.
 
