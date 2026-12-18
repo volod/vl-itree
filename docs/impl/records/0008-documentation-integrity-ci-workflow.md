@@ -1,6 +1,6 @@
 # 0008 documentation-integrity ci-workflow
 
-Status: accepted (the first run on GitHub is an open gate of `release-v2-1-0`)
+Status: accepted (ships in 2.1.0; its first run on GitHub is an owner gate of [record 0011](0011-upgrade-path-release-v2-1-0.md))
 
 ## Work contract
 

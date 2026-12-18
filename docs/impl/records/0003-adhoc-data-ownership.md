@@ -1,6 +1,6 @@
 # 0003 adhoc data-ownership
 
-Status: accepted (release pending: `release-v2-1-0`)
+Status: accepted (ships in 2.1.0; release: [record 0011](0011-upgrade-path-release-v2-1-0.md))
 
 ## Work contract
 

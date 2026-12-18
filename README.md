@@ -83,7 +83,7 @@ describe what exists ([current implementation](docs/impl/current.md)), and
 | [docs/kn-api-user.md](docs/kn-api-user.md) | Admin access to the web UI, read-only `kn-exchange` user and API token |
 | [docs/guide/development.md](docs/guide/development.md) | Setup, layout, development mode, changing the scripts, releases |
 | [docs/guide/testing.md](docs/guide/testing.md) | Offline test suite, static checks, rules for integration tests |
-| [docs/release-notes/v2.1.0.md](docs/release-notes/v2.1.0.md) | Release notes of vl-itree 2.1.0 (web UI static files, `make verify`, containers run as the user who runs make, restore drill, agent workflow and CI) |
+| [docs/release-notes/v2.1.0.md](docs/release-notes/v2.1.0.md) | Release notes of vl-itree 2.1.0 (web UI static files, `make verify`, containers run as the user who runs make with `no-new-privileges`, restore drill, agent workflow and CI) |
 | [docs/release-notes/v2.0.0.md](docs/release-notes/v2.0.0.md) | Release notes of vl-itree 2.0.0 |
 
 ## Agent support
