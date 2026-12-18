@@ -14,5 +14,6 @@ gate and the next action.
 | 0004 | `adhoc` / `release-audit` | [0004-adhoc-release-audit.md](0004-adhoc-release-audit.md) |
 | 0005 | `stack-lifecycle` / `live-instance-smoke-check` | [0005-stack-lifecycle-live-instance-smoke-check.md](0005-stack-lifecycle-live-instance-smoke-check.md) |
 | 0006 | `stack-lifecycle` / `rootless-docker-ownership` | [0006-stack-lifecycle-rootless-docker-ownership.md](0006-stack-lifecycle-rootless-docker-ownership.md) |
+| 0007 | `backup-restore` / `restore-drill-evidence` | [0007-backup-restore-restore-drill-evidence.md](0007-backup-restore-restore-drill-evidence.md) |
 
-Next unused sequence is `0007`.
+Next unused sequence is `0008`.

@@ -20,8 +20,8 @@ set -euo pipefail
 #
 # The database is read through the container's local socket as the database
 # owner, so no password is passed on any command line or written anywhere.
-# Data-directory files are read inside the database container because the
-# InvenTree container creates them as root.
+# Data-directory files are read inside the database container, which runs as
+# the owner of the volume (ITREE_UID:ITREE_GID, docs/configuration.md).
 #
 # File names, lists and service names: scripts/lib/config.sh
 # Procedure and restore: docs/backup-restore.md

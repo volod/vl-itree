@@ -12,28 +12,6 @@ next task per lane.
 
 ## Agent Implementation Tasks
 
-### Backup and restore -- `backup-restore`
-
-#### restore-drill-evidence
-
-The restore procedure is documented but has no recorded run against the current scripts, so an
-owner cannot tell whether a 2.x backup restores an instance with working API tokens.
-
-- Serves: `backup-restore` -- [Backup and restore](../design/spec.md#backup-and-restore)
-- Agent status: RUN NEEDED
-- Dependencies: a throwaway instance with its own data directory; no working-instance data.
-- Outcome: a recorded drill shows that `make backup` followed by the documented restore brings
-  back the database, the secret key and the CA, and that an API token issued before the backup
-  is still accepted.
-- Scope boundary: the documented procedure as written; fixes to it only where the drill fails.
-  Off-host transport stays out of scope.
-- Execution path: throwaway instance, `make up`, create a token, `make backup`, restore into a
-  fresh data directory per [backup-restore.md](../backup-restore.md#restore), call the API with
-  the token.
-- Acceptance gates: the token call succeeds after the restore; the record holds the commands and
-  results; the throwaway instance is removed; `make ci`.
-- Documentation target: [Backup and restore](../backup-restore.md).
-
 ### Upgrade path -- `upgrade-path`
 
 #### pre-release-audit-v2-1-0
@@ -44,7 +22,7 @@ run the documented 2.0.0 to 2.1.0 upgrade that KN will follow on its existing in
 
 - Serves: `upgrade-path` -- [Upgrade path](../design/spec.md#upgrade-path)
 - Agent status: RUN NEEDED
-- Requires: `restore-drill-evidence`, `ci-workflow`
+- Requires: `ci-workflow`
 - Dependencies: a throwaway instance for the runs
   ([testing](../guide/testing.md#integration-checks-with-containers)); a worktree of tag `v2.0.0`.
 - Outcome: a new audit record gives a go or no-go verdict for 2.1.0. It lists each finding with
