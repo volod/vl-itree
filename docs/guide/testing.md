@@ -26,7 +26,11 @@ other call. The shim answers `docker info` itself (the security options of a
 plain rootful daemon, or what a test writes) and never passes it to Docker. The copy uses the default project and container names, so the
 shim is what keeps a test from reaching an instance on the same host. The
 launcher suite also checks that every mount is a bind mount with
-`create_host_path: false`. They start, stop and pull no
+`create_host_path: false`. Compose versions write that setting differently in
+`compose config --format json` (v5 writes `false` and leaves `true` out, older
+releases the reverse), so the check first renders a two-mount sample with the
+installed Compose and reads the configuration the same way; it fails when
+`false` and `true` look alike. They start, stop and pull no
 containers, and never read `.env` or the data directory of the checkout. All
 passwords are dummy values generated per run. Expected default values are
 read from `docker/defaults.env`, never repeated in the tests.

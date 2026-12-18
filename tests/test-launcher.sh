@@ -218,6 +218,23 @@ else
   ko "mounts whose missing source Docker would create:"
   show "$creatable"
 fi
+# The same verdicts whichever way Compose writes create_host_path (record 0012).
+bind_sample() {
+  printf '{"services": {"s": {"volumes": [{"type": "bind", "target": "/f", "bind": %s},
+    {"type": "bind", "target": "/t", "bind": %s}, {"type": "bind", "target": "/u"},
+    {"type": "volume", "target": "/v"}]}}}' "$1" "$2"
+}
+v5='{"false": {"create_host_path": false}, "true": {}}'
+older='{"false": {}, "true": {"create_host_path": true}}'
+want="$(printf 's %s\n' /t /u /v)"
+if [ "$(bind_sample '{"create_host_path": false}' '{}' | creatable_mounts "$v5")" = "$want" ] \
+  && [ "$(bind_sample '{}' '{"create_host_path": true}' | creatable_mounts "$older")" = "$want" ] \
+  && bind_sample '{}' '{}' | creatable_mounts '{"false": {}, "true": {}}' | grep -q '^- ' \
+  && printf '' | creatable_mounts "$v5" | grep -q '^- '; then
+  ok "the mount check reads create_host_path as Compose v5 and older releases write it, and fails when it cannot"
+else
+  ko "the mount check misreads one way Compose writes create_host_path"
+fi
 
 # Garbage: an image VOLUME without a mount leaves an anonymous volume per start.
 volumes="$(compose_json | uncovered_image_volumes)"

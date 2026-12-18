@@ -19,5 +19,6 @@ gate and the next action.
 | 0009 | `upgrade-path` / `pre-release-audit-v2-1-0` | [0009-upgrade-path-pre-release-audit-v2-1-0.md](0009-upgrade-path-pre-release-audit-v2-1-0.md) |
 | 0010 | `validated-configuration` / `no-new-privileges` | [0010-validated-configuration-no-new-privileges.md](0010-validated-configuration-no-new-privileges.md) |
 | 0011 | `upgrade-path` / `release-v2-1-0` | [0011-upgrade-path-release-v2-1-0.md](0011-upgrade-path-release-v2-1-0.md) |
+| 0012 | `adhoc` / `ci-create-host-path` | [0012-adhoc-ci-create-host-path.md](0012-adhoc-ci-create-host-path.md) |
 
-Next unused sequence is `0012`.
+Next unused sequence is `0013`.

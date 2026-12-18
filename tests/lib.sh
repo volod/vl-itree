@@ -257,17 +257,57 @@ for name, svc in sorted(json.load(sys.stdin)["services"].items()):
 ' "$real_docker"
 }
 
-# creatable_mounts: read compose_json output; print "service target" for each
-# mount that is not a bind mount with create_host_path false. Docker creates a
-# missing source of such a mount, also when it restarts the container on boot
-# before the disk with the data directory is mounted: the database would then
-# start empty on the wrong disk.
+# bind_renderings: how this Compose writes the "bind" field of a bind mount
+# with create_host_path false and true in "config --format json", as
+# {"false": ..., "true": ...}. Compose v5 writes false and leaves true out;
+# older releases leave false out, so an empty bind field means opposite things
+# (record 0012). Read once per run.
+bind_renderings() {
+  local dir="$work/bind-probe"
+  if [ ! -s "$dir/renderings.json" ]; then
+    mkdir -p "$dir/f" "$dir/t"
+    cat >"$dir/compose.yml" <<'YAML'
+services:
+  probe:
+    image: probe
+    volumes:
+      - {type: bind, source: ./f, target: /f, bind: {create_host_path: false}}
+      - {type: bind, source: ./t, target: /t, bind: {create_host_path: true}}
+YAML
+    env -i PATH="$PATH" HOME="$HOME" "$real_docker" compose -f "$dir/compose.yml" \
+      config --format json | python3 -I -c '
+import json, sys
+vols = {v["target"]: v.get("bind") for v in json.load(sys.stdin)["services"]["probe"]["volumes"]}
+print(json.dumps({"false": vols["/f"], "true": vols["/t"]}))
+' >"$dir/renderings.json" || rm -f "$dir/renderings.json"
+  fi
+  cat "$dir/renderings.json" 2>/dev/null || true
+}
+
+# creatable_mounts [RENDERINGS]: read compose_json output; print "service
+# target" for each mount that is not a bind mount with create_host_path false,
+# read as RENDERINGS says (default: bind_renderings). Docker creates a missing
+# source of such a mount, also when it restarts the container on boot before
+# the disk with the data directory is mounted: the database would then start
+# empty on the wrong disk. The output follows from the value Compose read, so
+# a mount written like false behaves like false. Prints a "-" line when it
+# cannot decide.
 creatable_mounts() {
   python3 -I -c '
 import json, sys
-for name, svc in sorted(json.load(sys.stdin)["services"].items()):
+def chp(bind):
+    return None if bind is None else {k: v for k, v in bind.items() if k == "create_host_path"}
+try:
+    r = json.loads(sys.argv[1])
+    false, true = chp(r["false"]), chp(r["true"])
+    cfg = json.load(sys.stdin)
+except (ValueError, KeyError, AttributeError):
+    sys.exit(print("- cannot read the compose config or how Compose writes create_host_path"))
+if false == true:
+    sys.exit(print("- this Compose writes create_host_path false like true: %s" % sys.argv[1]))
+for name, svc in sorted(cfg["services"].items()):
     for v in svc.get("volumes", []):
-        if v.get("type") != "bind" or (v.get("bind") or {}).get("create_host_path", True):
+        if v.get("type") != "bind" or chp(v.get("bind")) != false:
             print(name, v["target"])
-'
+' "${1:-$(bind_renderings)}"
 }

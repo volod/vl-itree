@@ -74,6 +74,12 @@ Gates still open, for the owner (no `gh` CLI on the agent host):
 If the CI run fails, the fix becomes a new agent task before the merge (scope boundary of the
 task); the reviewed tree does not change otherwise.
 
+**First CI run (2026-12-18): failed.** On GitHub the launcher suite failed 2 of 50 checks: the
+mount check read every mount as creatable, because that Compose writes `create_host_path: false`
+differently from Compose v5. Fixed in the tests by
+[record 0012](0012-adhoc-ci-create-host-path.md); the first gate stays open until a run on the
+fixed tree passes.
+
 ## Handoff
 
 - Plan counts before: Agent Implementation Tasks 0, Human-Assisted Tasks 1 (HUMAN-GATED 1, next
