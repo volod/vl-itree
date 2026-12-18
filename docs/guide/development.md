@@ -8,7 +8,7 @@ Back to the [documentation index](../README.md).
 ## Setup
 
 Install Docker with Compose v2.20 or newer, GNU make and bash; ShellCheck and python3 for
-`make ci`; optionally `openssl`. Then:
+`make ci`; optionally `openssl`, and `curl` for `make verify`. Then:
 
 ```bash
 make help   # targets by section
@@ -36,6 +36,7 @@ AGENTS.md                rules for agents and contributors
 ```bash
 make check-dev  # validate the development configuration
 make up-dev     # start the development stack
+make verify-dev # check its API and web UI over http://localhost:<port>
 ```
 
 Both targets skip the password checks and print a warning. They force

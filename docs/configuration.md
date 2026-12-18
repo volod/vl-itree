@@ -220,6 +220,26 @@ See the [README](../README.md#commands) or `make help`. Details:
   either step fails, `up` exits non-zero and names the step; the collection
   output is shown only on failure (its last `ITREE_STATIC_LOG_TAIL` lines).
   Running `up` again is safe and repairs an empty static directory.
+- `verify` checks a running instance over its site URL, read-only and
+  without a login. It needs `curl` on the host and makes no docker call.
+  1. `GET /api/` must answer 200 with InvenTree's JSON; the version must
+     equal the pinned `INVENTREE_TAG` (another version means a container of
+     an earlier pin is running). It reports the version and the API version,
+     and warns when the API reports no running background worker.
+  2. `GET /web/` must name the web UI bundle (`index-*.js`), and that asset
+     must answer 200 with a body. The page names the bundle even when the
+     static files are missing, so this is the check that catches INVE-E1.
+
+  curl connects to the published port of this host (the bind address;
+  `0.0.0.0` means `127.0.0.1`) and sends the site host name, so DNS is not
+  checked. The certificate is verified against `CA_FILE` when given
+  (`make verify CA_FILE=path`), else the exported internal CA
+  (`ITREE_DATA_DIR/root-ca.crt`, from `make export-ca`) in TLS mode
+  `internal`, or the system trust store in mode `owner`. A refused
+  connection, a timeout or a failed TLS check stops at once and says what to
+  check; the HTTP checks all run and each failure is named. Exit 0 when all
+  pass, 1 otherwise. `make verify-dev` checks what `up-dev` serves
+  ([development mode](guide/development.md#development-mode)).
 - `down` removes the containers, the network and their anonymous volumes
   (`--volumes`; every service keeps its data in bind mounts under the data
   directory, which stays untouched), and the runtime env.
@@ -257,6 +277,7 @@ Values marked **sync** are also written literally in
 | Container ports | `ITREE_DB_CONTAINER_PORT`, `ITREE_CACHE_CONTAINER_PORT` | Fixed by the images; rendered as `INVENTREE_DB_PORT` and `INVENTREE_CACHE_PORT` |
 | Data ownership | `ITREE_OWNER_SAMPLE` | Paths of foreign-owned data named when a start is refused ([Data ownership](#data-ownership)) |
 | Static files | `ITREE_STATIC_LOG_TAIL` | Lines of `invoke static` output that `up` prints when the collection fails |
+| Verify | `ITREE_VERIFY_TIMEOUT`, `ITREE_VERIFY_API_PATH`, `ITREE_VERIFY_WEB_PATH`, `ITREE_VERIFY_ASSET_PATTERN` | Seconds per request, the requested paths and the pattern of the web UI bundle ([Commands](#commands)) |
 | Instances | `ITREE_DEFAULT_PROJECT`, `ITREE_DEFAULT_CONTAINER_PREFIX`, `ITREE_INSTANCE_PATTERN` | See [Instances](#instances) |
 | Containers | `ITREE_CT_DB`, `ITREE_CT_CACHE`, `ITREE_CT_SERVER`, `ITREE_CT_WORKER`, `ITREE_CT_PROXY` | Default-instance names; the launcher sets them per instance and writes them to the runtime env for `container_name` |
 | In-container paths | `ITREE_DB_DATA_DIR` (**sync**: database volume mount), `ITREE_PROXY_CA_ROOT` | Data volume in the database container; Caddy's internal CA root |

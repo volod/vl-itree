@@ -22,6 +22,8 @@ project_root="$(dirname -- "$script_dir")"
 . "$project_root/scripts/lib/images.sh"
 # shellcheck source=scripts/lib/secrets.sh
 . "$project_root/scripts/lib/secrets.sh"
+# shellcheck source=scripts/lib/verify.sh
+. "$project_root/scripts/lib/verify.sh"
 
 usage() {
   cat <<USAGE
@@ -43,6 +45,11 @@ Commands:
                        save it to .env and restart server and worker
   export-ca [FILE]     Copy the internal CA root certificate (TLS mode
                        "internal") to FILE (default: ITREE_DATA_DIR/$ITREE_CA_EXPORT_NAME)
+  verify [--dev] [CA_FILE]
+                       Check over the site URL that the running instance serves
+                       its API (pinned version) and its web UI bundle; needs
+                       curl; read-only (CA_FILE: CA to trust instead of the
+                       exported internal CA or the system trust store)
   version              Show pinned image versions and the deployed version
   prune-images         Remove InvenTree images and cached tarballs of old pins
   help                 Show this help
@@ -51,7 +58,7 @@ Options:
   --dev   Development start: skips the password checks, forces the bind
           address to $ITREE_LOOPBACK_ADDR and, if needed, the site URL to
           http://localhost:<INVENTREE_HTTP_PORT>. Never use for a working
-          instance.
+          instance. With verify: check the site URL that up --dev serves.
 USAGE
 }
 
@@ -247,19 +254,19 @@ main() {
   done
   case "$cmd" in
     help | -h | --help) usage; exit 0 ;;
-    init | up | check | down | db-up | ps | logs | rotate-db-password | export-ca | version | prune-images) ;;
+    init | up | check | down | db-up | ps | logs | rotate-db-password | export-ca | verify | version | prune-images) ;;
     *)
       err "Unknown command: $cmd"
       usage 1>&2
       exit 2
       ;;
   esac
-  if [ "$dev" = true ] && [ "$cmd" != up ] && [ "$cmd" != check ]; then
-    err "--dev is only valid with up or check"
+  if [ "$dev" = true ] && [ "$cmd" != up ] && [ "$cmd" != check ] && [ "$cmd" != verify ]; then
+    err "--dev is only valid with up, check or verify"
     exit 2
   fi
   case "$cmd" in
-    export-ca | logs) max_args=1 ;;
+    export-ca | logs | verify) max_args=1 ;;
   esac
   if [ "${#rest[@]}" -gt "$max_args" ]; then
     err "Unexpected argument: ${rest[$max_args]}"
@@ -279,6 +286,7 @@ main() {
     logs) cmd_logs ${rest[@]+"${rest[@]}"} ;;
     rotate-db-password) cmd_rotate_db_password ;;
     export-ca) cmd_export_ca ${rest[@]+"${rest[@]}"} ;;
+    verify) itree_verify "$dev" ${rest[@]+"${rest[@]}"} ;;
     version) cmd_version ;;
     prune-images) cmd_prune_images ;;
   esac

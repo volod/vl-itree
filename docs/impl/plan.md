@@ -14,27 +14,6 @@ next task per lane.
 
 ### Stack lifecycle -- `stack-lifecycle`
 
-#### live-instance-smoke-check
-
-API-only checks pass on an instance whose web UI is broken (2.0.0 shipped with no static files).
-An operator has no single command that proves a running instance serves both its API and its web
-UI over the site URL.
-
-- Serves: `stack-lifecycle` -- [Stack lifecycle](../design/spec.md#stack-lifecycle)
-- Agent status: RUN NEEDED
-- Dependencies: a throwaway instance for acceptance
-  ([testing](../guide/testing.md#integration-checks-with-containers)).
-- Outcome: `make verify` reports the InvenTree and API versions from `GET /api/` and the status
-  of the `index-*.js` asset named in the page, over HTTPS with the exported CA, and exits non-zero
-  when either fails.
-- Scope boundary: read-only HTTP checks of this instance only; no login, no data access, no
-  monitoring daemon.
-- Execution path: a `verify` command in `scripts/itree.sh` (or a small `scripts/lib/` helper),
-  a target in `make/stack.mk`, offline tests with a recording stub in `tests/`.
-- Acceptance gates: offline tests for the success and each failure path; on a throwaway instance
-  `make verify` passes after `make up` and fails with the static directory emptied; `make ci`.
-- Documentation target: [Commands](../configuration.md#commands).
-
 #### rootless-docker-ownership (optional)
 
 With rootless Docker or `userns-remap`, container ids map to subordinate host ids, so running the
@@ -88,7 +67,7 @@ run the documented 2.0.0 to 2.1.0 upgrade that KN will follow on its existing in
 
 - Serves: `upgrade-path` -- [Upgrade path](../design/spec.md#upgrade-path)
 - Agent status: RUN NEEDED
-- Requires: `live-instance-smoke-check`, `restore-drill-evidence`, `ci-workflow`
+- Requires: `restore-drill-evidence`, `ci-workflow`
 - Dependencies: a throwaway instance for the runs
   ([testing](../guide/testing.md#integration-checks-with-containers)); a worktree of tag `v2.0.0`.
 - Outcome: a new audit record gives a go or no-go verdict for 2.1.0. It lists each finding with

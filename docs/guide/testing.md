@@ -83,6 +83,23 @@ sets, and refuses every other call. The suite checks:
 - `check` makes no `up` or `exec` call;
 - the stub refuses unknown calls.
 
+`tests/test-verify.sh` puts a recording `curl` stub on `PATH`, used only by this suite: it
+answers from a status and a body per request path that each test writes, or with a curl exit
+code, and never reaches the network or the real curl. The `docker` shim stays on `PATH`, and
+`verify` must make no docker call. The suite checks:
+- a healthy instance passes and reports the top-level version of `GET /api/` (not a plugin's)
+  and the bundle; every request goes to the site URL with `--connect-to` the published port,
+  the exported CA, `--proto =https`, the timeout and `-q` (no `~/.curlrc`);
+- a missing bundle (INVE-E1), a version other than the pin, an API error, a refused host name,
+  an answer that is not InvenTree's and a page without the bundle each fail and say what to do;
+  the other check still runs; a stopped worker is only a warning;
+- a refused connection, a certificate that does not verify, a failed TLS handshake and a timeout
+  stop at the first request;
+- no request without an exported CA in TLS mode `internal`, an unreadable `CA_FILE`, or `curl`
+  missing on the host; `CA_FILE` with an `http://` site URL is refused;
+- `make verify CA_FILE=path`, a `0.0.0.0` or LAN bind address, `verify --dev` over plain HTTP,
+  and owner TLS with the system trust store.
+
 `tests/test-repository.sh`:
 - the repository root holds only the expected tracked entries;
 - defaults are written once: no `${VAR:-...}` fallback in the compose files,

@@ -12,12 +12,14 @@ host.
 - Docker and Docker Compose v2.20 or newer (`docker compose`), GNU make.
 - `openssl` (optional, used to check owner-supplied certificates and print
   fingerprints).
+- `curl` (optional, used only by `make verify`).
 
 ```bash
 make init        # .env from .env.example, with a random database password
 make check       # validate; starts nothing
 make up          # https://localhost:8443, internal CA
 make export-ca   # root certificate for clients: .data/root-ca.crt
+make verify      # the API and the web UI answer over the site URL
 ```
 By default everything listens on `127.0.0.1` only. To serve other machines,
 see [docs/network-tls.md](docs/network-tls.md). Coming from vl-itree 1.x?
@@ -37,6 +39,7 @@ Follow [From 1.x to 2.0](docs/upgrade.md#from-1x-to-20) first.
 | `make db-up` | Start only the database (restore, maintenance) |
 | `make version` | Pinned images and the deployed InvenTree version |
 | `make export-ca [CA_FILE=...]` | Export the internal CA root (TLS mode `internal`) |
+| `make verify [CA_FILE=...]` / `make verify-dev` | Check over the site URL that the running instance serves its API at the pinned version and its web UI; read-only, needs `curl` |
 | `make rotate-db-password` | New random database password |
 | `make prune-images` | Remove InvenTree images and cached tarballs of earlier pins |
 | `make backup` / `make backup-offline` / `make backup-before-upgrade` | [Backups](docs/backup-restore.md) |

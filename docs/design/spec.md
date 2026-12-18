@@ -87,11 +87,16 @@ covers each refusal and the accepted configurations.
 ### Stack lifecycle
 
 `up` refuses a data volume with files of another owner, starts the stack, waits until every
-container is healthy and collects the static files of the web UI; `check` starts nothing; `down` keeps the data; named instances get their own project,
-containers and data. Boundary: one host, Docker Compose. Evaluation: offline tests of the command
-sequence and its failure paths; on a throwaway instance, the web UI asset named in the page
-returns 200 over HTTPS after a fresh `up`, a repeated `up` and an emptied static directory, and
-every process of every container runs as the host user.
+container is healthy and collects the static files of the web UI; `check` starts nothing; `down`
+keeps the data; named instances get their own project, containers and data. `verify` proves over
+the site URL that a running instance serves its API at the pinned version and the web UI asset
+named in its page, and exits non-zero when either fails: a healthy container does not prove
+either. It needs `curl`, an optional host tool used by no other command, because the check must
+speak HTTPS from the host with the operator's trust anchor. Boundary: one host, Docker Compose;
+`verify` makes read-only, unauthenticated requests to this instance only, with no monitoring.
+Evaluation: offline tests of the command sequence and its failure paths; on a throwaway instance,
+`make verify` passes after a fresh `up` and a repeated `up` and fails with an emptied static
+directory, and every process of every container runs as the host user.
 
 ### Network and TLS
 

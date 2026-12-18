@@ -12,5 +12,6 @@ gate and the next action.
 | 0002 | `adhoc` / `agent-workflow-docs` | [0002-adhoc-agent-workflow-docs.md](0002-adhoc-agent-workflow-docs.md) |
 | 0003 | `adhoc` / `data-ownership` | [0003-adhoc-data-ownership.md](0003-adhoc-data-ownership.md) |
 | 0004 | `adhoc` / `release-audit` | [0004-adhoc-release-audit.md](0004-adhoc-release-audit.md) |
+| 0005 | `stack-lifecycle` / `live-instance-smoke-check` | [0005-stack-lifecycle-live-instance-smoke-check.md](0005-stack-lifecycle-live-instance-smoke-check.md) |
 
-Next unused sequence is `0005`.
+Next unused sequence is `0006`.

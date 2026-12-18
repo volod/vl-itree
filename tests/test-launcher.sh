@@ -99,7 +99,7 @@ expect_refusal "a group id that is not a number" "ITREE_GID must be a numeric id
 
 write_local "INVENTREE_DB_PASSWORD=$dummy_pw"
 expect_refusal "unknown command does not start the stack" "Unknown command: upp" upp
-expect_refusal "--dev with another command" "--dev is only valid with up or check" down --dev
+expect_refusal "--dev with another command" "--dev is only valid with up, check or verify" down --dev
 
 echo
 echo "== Accepted configurations (launcher: check, docker compose config) =="

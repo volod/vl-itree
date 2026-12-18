@@ -30,7 +30,8 @@ make down && sudo chown -R "$(id -u):$(id -g)" .data/volume && make up
 # Or start fresh: deletes the database, the secret key and the CA
 make down && sudo rm -rf .data/volume && make up
 ```
-Keeping the data needs no backup step: only the owner of the files changes;
+Then run `make verify` (with the CA exported earlier, or `make export-ca`
+first). Keeping the data needs no backup step: only the owner of the files changes;
 the database, the secret key, the CA and the API tokens stay as they are. Use
 your `ITREE_DATA_DIR` if you moved it. From now on run manual commands in the
 server or worker as that user (`docker exec -u "$(id -u):$(id -g)" ...`; see
@@ -102,12 +103,11 @@ offline backup**:
    those of the old one). If `up` reports the server unhealthy while
    migrations are still running, wait for them to finish and run `make up`
    again.
-4. Confirm the version over the HTTPS URL. `GET /api/` needs no login:
-   ```bash
-   curl --cacert .data/root-ca.crt -s https://inventree.lan:8443/api/ | python3 -m json.tool | grep -E '"(version|apiVersion)"'
-   ```
-   Expect `"version": "1.7.6"` and `"apiVersion": 570`. Then log in
-   through the web UI and check the owner's usual workflows.
+4. Confirm the version and the web UI over the site URL: `make verify`
+   ([Commands](configuration.md#commands)). It passes only when `GET /api/`
+   reports the pinned version (for 1.7.6: API version 570) and the web UI
+   bundle loads. Then log in through the web UI and check the owner's usual
+   workflows.
 5. Keep the backup until the owner's checks pass. To roll back, restore that
    backup with the previous pin. After the checks pass, `make prune-images`
    removes the image of the previous pin.

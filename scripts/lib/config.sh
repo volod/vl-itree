@@ -122,6 +122,14 @@ ITREE_OWNER_SAMPLE=5
 # collection fails (on success the output is not shown).
 ITREE_STATIC_LOG_TAIL=40
 
+# "verify" (scripts/lib/verify.sh): seconds a single request may take, the
+# paths it requests over the site URL, and the pattern of the web UI bundle
+# that the web UI page names (a path under /static/).
+ITREE_VERIFY_TIMEOUT=15
+ITREE_VERIFY_API_PATH="/api/"
+ITREE_VERIFY_WEB_PATH="/web/"
+ITREE_VERIFY_ASSET_PATTERN="/static/[^\"' <>]*/index-[A-Za-z0-9_-]+\\.js"
+
 # Instance names. With ITREE_INSTANCE empty (the default instance) the Compose
 # project is "docker", the name earlier versions used, and each container is
 # named like its service. A named instance uses its name as the project and as
