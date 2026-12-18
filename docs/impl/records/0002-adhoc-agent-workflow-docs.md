@@ -1,6 +1,6 @@
 # 0002 adhoc agent-workflow-docs
 
-Status: open (owner review)
+Status: accepted (release pending: `release-v2-1-0`)
 
 ## Work contract
 
@@ -28,3 +28,6 @@ InvenTree containers and supports production-grade deployment. Do not commit.
 ## Handoff
 
 Owner review of the working-tree changes; nothing is committed.
+
+Update (record 0009): the owner reviewed and committed the work on branch `vli-04-static`
+(`d020e9f`); it ships with 2.1.0.

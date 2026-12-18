@@ -18,7 +18,8 @@
 #      when the static directory is empty.
 #   3. GET that asset: HTTP 200 and a non-empty body. It fails when the static
 #      files were not collected (the web UI shows INVE-E1).
-# No login, no cookies, no data access; nothing is written.
+# No login, no cookies, no data access. Like every command it renders the
+# runtime env first; nothing else is written.
 # shellcheck disable=SC2154  # site_* are set by parse_site_url (checks.sh)
 
 verify_failed=0

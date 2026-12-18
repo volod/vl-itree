@@ -30,12 +30,27 @@ make down && sudo chown -R "$(id -u):$(id -g)" .data/volume && make up
 # Or start fresh: deletes the database, the secret key and the CA
 make down && sudo rm -rf .data/volume && make up
 ```
+Without `sudo`, keep the data with the same `chown` in a container of the
+pinned Redis image, which is already on the host (run it in the checkout):
+
+```bash
+make down && docker run --rm --network none --user 0:0 --entrypoint chown \
+  -v "$PWD/.data/volume:/v" "redis@$(sed -n 's/^REDIS_DIGEST=//p' docker/versions.env)" \
+  -R "$(id -u):$(id -g)" /v && make up
+```
 Then run `make verify` (with the CA exported earlier, or `make export-ca`
 first). Keeping the data needs no backup step: only the owner of the files changes;
 the database, the secret key, the CA and the API tokens stay as they are. Use
 your `ITREE_DATA_DIR` if you moved it. From now on run manual commands in the
 server or worker as that user (`docker exec -u "$(id -u):$(id -g)" ...`; see
 [Data ownership](configuration.md#data-ownership)).
+
+This upgrade was run end to end on a throwaway 2.0.0 instance with data and an
+API token in [record 0009](impl/records/0009-upgrade-path-pre-release-audit-v2-1-0.md):
+`make up` refused the old volume and changed nothing; after the `chown` it
+started in about 40 seconds, `make verify` passed with the CA exported under
+2.0.0, the old token and the data were still there, and nothing under the
+volume belonged to another user.
 
 ## From 1.x to 2.0
 

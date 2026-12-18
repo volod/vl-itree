@@ -1,0 +1,52 @@
+# vl-itree CI: the offline release gate (make ci) on every pull request and
+# on every push to main (docs/guide/testing.md, "Continuous integration").
+# It starts no container, pulls no image and reads no secret: the suites run
+# behind a docker shim that passes only "compose version" and "compose
+# config", and the garbage guard fails the run if a Docker object appears.
+# Checks that need a pinned image in the local store are skipped here.
+
+name: ci
+
+on:
+    pull_request:
+    push:
+        branches: [main]
+
+# Read the repository only; the token can change nothing.
+permissions:
+    contents: read
+
+# A newer push to the same pull request replaces its running check; runs on
+# main always finish.
+concurrency:
+    group: ci-${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+    make-ci:
+        name: make ci
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        steps:
+            # actions/checkout v7.0.1, pinned by commit
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+              with:
+                  persist-credentials: false
+
+            - name: ShellCheck
+              run: |
+                  if ! command -v shellcheck >/dev/null 2>&1; then
+                      sudo apt-get update -q
+                      sudo apt-get install -y -q shellcheck
+                  fi
+                  shellcheck --version
+
+            - name: Host tools
+              run: |
+                  bash --version | head -n 1
+                  make --version | head -n 1
+                  docker compose version
+                  python3 --version
+
+            - name: make ci
+              run: make ci

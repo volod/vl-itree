@@ -15,5 +15,7 @@ gate and the next action.
 | 0005 | `stack-lifecycle` / `live-instance-smoke-check` | [0005-stack-lifecycle-live-instance-smoke-check.md](0005-stack-lifecycle-live-instance-smoke-check.md) |
 | 0006 | `stack-lifecycle` / `rootless-docker-ownership` | [0006-stack-lifecycle-rootless-docker-ownership.md](0006-stack-lifecycle-rootless-docker-ownership.md) |
 | 0007 | `backup-restore` / `restore-drill-evidence` | [0007-backup-restore-restore-drill-evidence.md](0007-backup-restore-restore-drill-evidence.md) |
+| 0008 | `documentation-integrity` / `ci-workflow` | [0008-documentation-integrity-ci-workflow.md](0008-documentation-integrity-ci-workflow.md) |
+| 0009 | `upgrade-path` / `pre-release-audit-v2-1-0` | [0009-upgrade-path-pre-release-audit-v2-1-0.md](0009-upgrade-path-pre-release-audit-v2-1-0.md) |
 
-Next unused sequence is `0008`.
+Next unused sequence is `0010`.

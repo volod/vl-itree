@@ -23,6 +23,7 @@ scripts/itree.sh         stack commands; scripts/itree-backup.sh: backups
 scripts/lib/             shared shell code; constants only in config.sh
 docker/                  Compose files, vendored Caddyfile, defaults.env, versions.env
 tests/                   offline suites (tests/run.sh is the garbage guard)
+.github/workflows/       CI: make ci on every pull request and push to main
 docs/*.md                operator documentation (current state)
 docs/design/             specification and capability registry
 docs/guide/              contributor guides

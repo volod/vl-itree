@@ -11,7 +11,7 @@ set -euo pipefail
 
 echo "== Repository checks =="
 # Clean root: only these tracked entries live in the repository root.
-allowed_root=".env.example .gitignore AGENTS.md CLAUDE.md GEMINI.md Makefile README.md docker docs make scripts tests"
+allowed_root=".env.example .github .gitignore AGENTS.md CLAUDE.md GEMINI.md Makefile README.md docker docs make scripts tests"
 if git -C "$repo_root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   extra="$(git -C "$repo_root" ls-files | cut -d/ -f1 | sort -u | while read -r entry; do
     case " $allowed_root " in *" $entry "*) ;; *) printf '%s ' "$entry" ;; esac
@@ -85,8 +85,23 @@ else
 fi
 
 nonascii="$(cd "$repo_root" || exit 1; LC_ALL=C grep -rlI '[^ -~	]' -- README.md AGENTS.md CLAUDE.md GEMINI.md docs \
-  scripts make Makefile docker tests .env.example .gitignore || true)"
+  scripts make Makefile docker tests .env.example .gitignore .github || true)"
 if [ -z "$nonascii" ]; then ok "all repository files are ASCII"; else ko "non-ASCII content in: $nonascii"; fi
+
+# CI workflows (docs/guide/testing.md): every action is pinned by its full commit SHA, like the
+# images, and no workflow reads a secret; the gate itself is make ci.
+workflows="$repo_root/.github/workflows"
+unpinned="$(grep -nE '^[[:space:]-]*uses:' "$workflows"/*.yml 2>/dev/null \
+  | grep -vE 'uses:[[:space:]]*[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}([[:space:]]|$)' || true)"
+secrets_used="$(grep -nE 'secrets\.' "$workflows"/*.yml 2>/dev/null || true)"
+if [ ! -f "$workflows/ci.yml" ] || ! grep -qE '^[[:space:]]*run: make ci$' "$workflows/ci.yml"; then
+  ko ".github/workflows/ci.yml does not run make ci"
+elif [ -n "$unpinned$secrets_used" ]; then
+  ko "CI workflows: actions not pinned by commit SHA, or secrets read:"
+  show "$unpinned" "$secrets_used"
+else
+  ok "the CI workflow runs make ci, pins every action by commit SHA and reads no secret"
+fi
 
 # Constants live in scripts/lib/config.sh only: no container name, in-container
 # path or runtime file name may appear as a literal in executable script lines.

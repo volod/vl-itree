@@ -53,7 +53,8 @@ application code. The [specification](docs/design/spec.md) owns what the project
 - Offline suites never reach Docker beyond `compose version` and `compose config`; a test stub
   never runs the real docker. The garbage guard fails a run that leaves files or Docker objects.
 - `make ci` is the required gate: `bash -n`, ShellCheck, the offline suites, ASCII, constants,
-  documentation links and plan structure. Fix findings at their source; never weaken a check.
+  documentation links and plan structure; CI runs it on every pull request. Fix findings at their
+  source; never weaken a check.
 
 ## Start work
 

@@ -18,7 +18,8 @@ Admin Center in either of these ways:
 Accounts without these flags never see the Admin Center. If no admin account
 exists, or its password is lost, use the host that runs the stack. Shell
 access to Docker there already means full control of the instance. Use one
-of these:
+of these (the container is `<ITREE_INSTANCE>-server` for a named instance,
+and `-u` takes `ITREE_UID:ITREE_GID` when they are set in `.env`):
 
 - **Create a new superuser.** It prompts for name, email and password, and
   the password is not echoed:

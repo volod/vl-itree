@@ -133,8 +133,9 @@ pin. Evaluation: KN's own checks against a vl-itree instance.
 ### Documentation integrity
 
 The specification, the plan, the current-state pages and the task records agree, and every
-relative link resolves. Evaluation: `tests/test-repository.sh` checks links, the registry and
-the plan structure.
+relative link resolves. CI runs `make ci` on every pull request and push to `main`, without
+containers, image pulls or secrets. Evaluation: `tests/test-repository.sh` checks links, the
+registry, the plan structure and the CI workflow.
 
 ## Capability registry
 

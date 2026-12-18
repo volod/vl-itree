@@ -11,13 +11,14 @@ Back to the [README](../README.md).
 | Path | Tracked | Purpose |
 | --- | --- | --- |
 | `Makefile`, `make/*.mk`, `make/help.awk`, `make/plan-status.awk` | yes | Entry points; each stack target runs one `scripts/itree.sh` command |
-| `scripts/itree.sh` | yes | Launcher: `init`, `up`, `check`, `down`, `db-up`, `ps`, `logs`, `rotate-db-password`, `export-ca`, `version`, `prune-images` |
+| `scripts/itree.sh` | yes | Launcher: `init`, `up`, `check`, `down`, `db-up`, `ps`, `logs`, `rotate-db-password`, `export-ca`, `verify`, `version`, `prune-images` |
 | `scripts/itree-backup.sh` | yes | Backup ([backup-restore.md](backup-restore.md)) |
 | `scripts/lib/config.sh` | yes | **All script constants** (see [Script constants](#script-constants)) |
 | `scripts/lib/common.sh` | yes | Shared helpers (parsing, layout, Docker); loads `config.sh`, `checks.sh`, `instance.sh`, `render.sh` and `ownership.sh` |
 | `scripts/lib/checks.sh`, `render.sh`, `instance.sh` | yes | Validation, rendering of the runtime env, instance names |
 | `scripts/lib/images.sh`, `secrets.sh` | yes | Image cache and pruning; `init` and `rotate-db-password` |
 | `scripts/lib/ownership.sh` | yes | `ITREE_UID`/`ITREE_GID` and the refusal of a volume with files of another owner |
+| `scripts/lib/verify.sh` | yes | `verify`: read-only checks of the API and the web UI over the site URL (loaded by `itree.sh`) |
 | `docker/docker-compose.yml` | yes | Compose recipe (based on official 1.7.6, hardened); no fallback defaults |
 | `docker/docker-compose.tls-owner.yml` | yes | Overlay that mounts an owner certificate read-only |
 | `docker/docker-compose.db-port.yml` | yes | Overlay that publishes PostgreSQL on `127.0.0.1` |
@@ -30,6 +31,7 @@ Back to the [README](../README.md).
 | `docs/` | yes | This documentation ([index](README.md)) |
 | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` | yes | Rules for coding agents and contributors |
 | `tests/` | yes | Offline tests ([testing.md](guide/testing.md)) |
+| `.github/workflows/ci.yml` | yes | CI: runs `make ci` on every pull request and push to `main` ([testing.md](guide/testing.md#continuous-integration)) |
 
 ## Where a value lives
 
@@ -129,12 +131,20 @@ an empty instance beside the old data. See
 Every container runs as `ITREE_UID:ITREE_GID`. Both are empty in
 `docker/defaults.env`, which means the user who runs `make` (`id -u`,
 `id -g`); the launcher writes the resolved ids to the runtime env. Set both in
-`.env` to run the stack for a service account, for example from a root-run
-systemd unit. Root (`0`) and non-numeric values are refused.
+`.env` to run the stack for a service account while `make` runs as another
+user, for example from a root-run systemd unit. Root (`0`) and non-numeric
+values are refused. `make` creates missing directories of the volume as the
+user who runs it, so the volume must already belong to the account: run the
+first `make up` as the account itself, or give it a volume it owns with all
+of `ITREE_VOLUME_DIRS`. Otherwise the start is refused like any data of
+another owner (below).
 
 - PostgreSQL, Redis and Caddy run as that user directly (`user:` in
   `docker-compose.yml`). The official images support an arbitrary user when
-  their data directory belongs to it.
+  their data directory belongs to it. Caddy can still listen on ports below
+  1024 (for example `INVENTREE_HTTPS_PORT=443`): Docker lets every process of
+  a container bind them (`net.ipv4.ip_unprivileged_port_start=0`; checked with
+  880 and 844 in [record 0009](impl/records/0009-upgrade-path-pre-release-audit-v2-1-0.md)).
 - The InvenTree image keeps its Python packages in `/root/.local` behind a
   0700 `/root`, so server and worker cannot start as another user. They start
   as root, open `/root` for traversal in the container's own layer (the image
@@ -162,6 +172,8 @@ make down && sudo chown -R "$(id -u):$(id -g)" .data/volume
 # Or start fresh: deletes the database, the secret key and the CA
 make down && sudo rm -rf .data/volume
 ```
+Without `sudo`, run the same `chown` in a container
+([From 2.0.0 to 2.1.0](upgrade.md#from-200-to-210)).
 
 Manual commands in the server or worker run as root unless `-u` says
 otherwise, because those containers start as root (see above). A root command

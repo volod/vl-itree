@@ -164,6 +164,21 @@ for cmd in up db-up rotate-db-password; do
     show "calls:" "$calls" "output:" "$out"
   fi
 done
+# A backup starts the database when it is not running (ensure_db_running in
+# scripts/itree-backup.sh); it must refuse the same volume first.
+rm -f "$stub_log"
+set +e
+out="$(env -i PATH="$stub_bin:$PATH" HOME="$HOME" bash "$copy/scripts/itree-backup.sh" 2>&1)"
+rc=$?
+set -e
+if [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -q "holds files that do not belong to $other_uid:$(id -g)" \
+  && printf '%s' "$out" | grep -q "Nothing was started" \
+  && ! grep -Eq '^compose .* (up|start|stop) ' "$stub_log" && no_secret_in_output; then
+  ok "a backup that has to start the database refuses a volume of another owner before any start"
+else
+  ko "backup with foreign-owned data (exit $rc)"
+  show "$out"
+fi
 rm -rf "${copy_data:?}/$ITREE_VOLUME_NAME/$ITREE_PGDATA_NAME"
 write_local "INVENTREE_DB_PASSWORD=$dummy_pw"
 

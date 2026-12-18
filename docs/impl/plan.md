@@ -12,56 +12,31 @@ next task per lane.
 
 ## Agent Implementation Tasks
 
-### Upgrade path -- `upgrade-path`
+### Validated configuration -- `validated-configuration`
 
-#### pre-release-audit-v2-1-0
+#### no-new-privileges (optional)
 
-Each planned task is accepted on its own, and [record 0004](records/0004-adhoc-release-audit.md)
-audited the tree before they landed. Nobody has reviewed the combined tree that becomes 2.1.0, or
-run the documented 2.0.0 to 2.1.0 upgrade that KN will follow on its existing instance.
+Every container process runs as `ITREE_UID:ITREE_GID`, but the InvenTree and PostgreSQL images
+ship setuid-root binaries (`su`, `mount`, `passwd`, `chsh` and others;
+[record 0009](records/0009-upgrade-path-pre-release-audit-v2-1-0.md)). Nothing stops a process of
+the container user from executing one. Root has no password in these images, so no path back to
+root inside a container is known, but the stack does not forbid it either.
 
-- Serves: `upgrade-path` -- [Upgrade path](../design/spec.md#upgrade-path)
+- Serves: `validated-configuration` -- [Validated configuration](../design/spec.md#validated-configuration)
 - Agent status: RUN NEEDED
-- Requires: `ci-workflow`
-- Dependencies: a throwaway instance for the runs
-  ([testing](../guide/testing.md#integration-checks-with-containers)); a worktree of tag `v2.0.0`.
-- Outcome: a new audit record gives a go or no-go verdict for 2.1.0. It lists each finding with
-  its severity and resolution, and it covers the full diff from `v2.0.0`: scripts, Compose
-  deviations, pins, ownership, secrets handling, tests, the specification, the plan, the
-  current-state pages and the release notes.
-- Scope boundary: review the release, then fix only what blocks it. Every other finding goes to
-  an open or new plan task. Optional tasks do not gate the verdict. No new capability, no pin
-  change, no commit or tag.
-- Execution path: `git diff v2.0.0` and a pass over the [AGENTS.md](../../AGENTS.md) rules;
-  re-check the open findings of record 0004. Then run on one throwaway instance: start it from
-  the `v2.0.0` worktree, write data and issue an API token, follow
-  [From 2.0.0 to 2.1.0](../upgrade.md#from-200-to-210) with the working tree (if sudo is
-  unavailable, run the `chown` from a container), then run `make verify`, `make backup`, and a
-  call with the old token.
-- Acceptance gates: no open finding of high severity; the upgraded instance passes `make verify`,
-  the old token is accepted, and no foreign-owned file is under the data volume; the throwaway
-  instance and the worktree are removed; `make ci`. The record holds the exact commands and
-  results. If the verdict is no-go, the release task stays blocked and each blocker gets a plan
-  task.
-- Documentation target: [Release notes v2.1.0](../release-notes/v2.1.0.md) and a new record in
-  [records](records/README.md).
-
-### Documentation integrity -- `documentation-integrity`
-
-#### ci-workflow
-
-Checks run only on contributor machines; a pull request can merge without `make ci` having run.
-
-- Serves: `documentation-integrity` -- [Documentation integrity](../design/spec.md#documentation-integrity)
-- Agent status: CLEAR
-- Dependencies: none.
-- Outcome: GitHub Actions runs `make ci` on every pull request and on pushes to `main`.
-- Scope boundary: the existing offline gate only; no container start, no image pull, no secrets.
-- Execution path: `.github/workflows/ci.yml` (checkout, ShellCheck, `make ci`); add `.github` to
-  the allowed root entries in `tests/test-repository.sh`.
-- Acceptance gates: `make ci` passes locally; the workflow passes on the pull request that adds it
-  (owner confirms the run).
-- Documentation target: [Testing](../guide/testing.md).
+- Dependencies: a throwaway instance
+  ([testing](../guide/testing.md#integration-checks-with-containers)).
+- Outcome: every service runs with `security_opt: no-new-privileges:true`, so a setuid or
+  file-capability binary grants nothing; or the record says which service cannot, and why.
+- Scope boundary: that option in `docker/docker-compose.yml`, listed as a deviation in its
+  header, and its test; no capability, seccomp or AppArmor tuning, no image change.
+- Execution path: `docker/docker-compose.yml`; `tests/test-launcher.sh` (every service sets the
+  option); a throwaway instance.
+- Acceptance gates: the offline test fails without the option; on a throwaway instance
+  `make up`, `make verify`, `make backup` and `make rotate-db-password` pass, also with an HTTPS
+  port below 1024 (Caddy no longer gets its file capability), and `su` as the container user
+  fails; `make ci`.
+- Documentation target: [Data ownership](../configuration.md#data-ownership).
 
 ## Human-Assisted Tasks
 
@@ -69,22 +44,25 @@ Checks run only on contributor machines; a pull request can merge without `make 
 
 #### release-v2-1-0
 
-The static-files fix ([record 0001](records/0001-adhoc-collect-static-files.md)), the data
-ownership change ([record 0003](records/0003-adhoc-data-ownership.md)) and the agent workflow
-([record 0002](records/0002-adhoc-agent-workflow-docs.md)) are in the working tree of branch
-`vli-04-static`, not yet committed or released, so KN cannot pin them. The owner releases only
-after the planned tasks above are done and the final audit (`pre-release-audit-v2-1-0`) says go.
+The 2.1.0 changes are committed on branch `vli-04-static` and pushed, except the CI workflow and
+the audit fixes ([record 0008](records/0008-documentation-integrity-ci-workflow.md),
+[record 0009](records/0009-upgrade-path-pre-release-audit-v2-1-0.md)), which wait in the working
+tree for owner review. Nothing is merged, tagged or released, so KN cannot pin 2.1.0. The release
+audit (record 0009) says go. The CI workflow has not run on GitHub yet.
 
 - Serves: `upgrade-path` -- [Upgrade path](../design/spec.md#upgrade-path)
 - Agent status: HUMAN-GATED
-- Requires: `pre-release-audit-v2-1-0`
-- Dependencies: owner review, commit and merge; push and release rights on GitHub.
+- Dependencies: owner review and commit of the working tree; a pull request from
+  `vli-04-static` to `main`; push and release rights on GitHub.
 - Outcome: tag `v2.1.0` on the merge commit and a published GitHub release with
   [the notes](../release-notes/v2.1.0.md); KN receives the tag and the full commit SHA and
   updates its instance once ([From 2.0.0 to 2.1.0](../upgrade.md#from-200-to-210)).
-- Scope boundary: release only; the notes gain the results of the required tasks.
-- Execution path: owner commits, merges, tags and publishes; an agent can report
+- Scope boundary: release only. If the CI run fails, the fix becomes an agent task before the
+  merge; the reviewed tree does not change otherwise.
+- Execution path: owner commits, opens the pull request (the first run of
+  `.github/workflows/ci.yml`), merges, tags and publishes; an agent can report
   `git rev-parse v2.1.0^{commit}` afterwards.
-- Acceptance gates: `make ci` on the merge commit; the release page exists and the tag resolves
-  to the merge commit.
+- Acceptance gates: the `make ci` workflow passes on the pull request (the open gate of record
+  0008) and on the merge commit; the release page exists and the tag resolves to the merge
+  commit.
 - Documentation target: [Release notes v2.1.0](../release-notes/v2.1.0.md).

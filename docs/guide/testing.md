@@ -79,9 +79,9 @@ every other call. The suite checks:
 - a stack that does not become healthy stops `up` before the collection, and
   a failed collection stops `up`; both exit non-zero and name the step, and
   the latter shows the output and the retry command;
-- `up`, `db-up` and `rotate-db-password` refuse a volume with files of another owner before any
-  start call and name both fixes (the test sets `ITREE_UID` to another id, so
-  no root-owned fixture is needed);
+- `up`, `db-up`, `rotate-db-password` and a backup that has to start the database refuse a volume
+  with files of another owner before any start call and name both fixes (the test sets
+  `ITREE_UID` to another id, so no root-owned fixture is needed);
 - `check`, `up` and `db-up` refuse a rootless and a remapped daemon (the stub answers
   `docker info` with the security options measured on each) before the volume is created, an
   image is inspected or a container started; so do `rotate-db-password` and a backup that has to
@@ -115,12 +115,29 @@ code, and never reaches the network or the real curl. The `docker` shim stays on
   file is ASCII; no container name, in-container path or runtime file name is
   hardcoded outside `scripts/lib/config.sh`; every documentation link
   resolves (README, agent files and `docs/`);
+- the CI workflow runs `make ci`, pins every action by its full commit SHA
+  and reads no secret ([Continuous integration](#continuous-integration));
 - the [capability registry](../design/spec.md#capability-registry), the
   [plan](../impl/plan.md) and the [records index](../impl/records/README.md) agree: valid
   statuses, shipped capabilities link a page, every plan task has the required fields, serves its
   registered group and fits its lane, groups follow registry order, required tasks precede
   optional ones, `Requires` names open tasks, and every record is indexed with the right next
   number ([planning workflow](planning-workflow.md#task-shape)).
+
+## Continuous integration
+
+GitHub Actions runs `make ci` on every pull request and on every push to
+`main` (`.github/workflows/ci.yml`, job `make ci`, on `ubuntu-24.04`). It is
+the same offline gate as on a contributor machine: no container start, no
+image pull, no secret, a read-only repository token, and credentials are not
+kept in the checkout. ShellCheck comes from the runner image (installed with
+apt only if it is missing). The two launcher checks that read a pinned image
+from the local store print `SKIP` there, because CI pulls no image; run
+`make ci` on a host with the pinned images after a pin change. Actions are
+pinned by commit SHA, never by a moving tag; to update one, take the commit
+of its release tag and keep the version in the comment beside it. A failed
+run blocks nothing by itself: requiring the check before a merge is a branch
+protection setting of the repository owner.
 
 ## Integration checks with containers
 

@@ -77,7 +77,7 @@ provision_dirs() {
     created=true
   fi
   if [ "$created" = true ]; then
-    # PostgreSQL runs as another user and must traverse the volume.
+    # Explicit mode, independent of the umask (ITREE_VOLUME_MODE).
     chmod "$ITREE_VOLUME_MODE" "$ITREE_VOLUME_ROOT"
   fi
   for dir in $ITREE_VOLUME_DIRS; do

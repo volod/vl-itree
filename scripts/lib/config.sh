@@ -80,8 +80,9 @@ ITREE_PGDATA_NAME="pgdb"
 # Subdirectories of the volume created before the first start (relative to
 # the volume). Keep in sync: volume mounts in docker-compose.yml.
 ITREE_VOLUME_DIRS="static media redis caddy/data caddy/config caddy/log"
-# The volume must be traversable by the container users: PostgreSQL runs as
-# another user than the owner of the checkout.
+# Mode of a new volume, as in 2.0.x and the restore steps. Every container
+# runs as the owner of the volume, so none needs more; the data directory
+# itself (mode 700) keeps other users out.
 ITREE_VOLUME_MODE=755
 # Backups written by scripts/itree-backup.sh.
 ITREE_BACKUP_NAME="backups"

@@ -61,6 +61,7 @@ Follow [From 1.x to 2.0](docs/upgrade.md#from-1x-to-20) first.
 | `.data/` | Everything the stack writes (untracked): runtime env, data volume, backups, image cache, exported CA |
 | `docs/` | Operator pages (`docs/*.md`), specification (`design/`), contributor guides (`guide/`), plan and records (`impl/`), release notes |
 | `tests/` | Offline tests |
+| `.github/workflows/` | CI: `make ci` on every pull request and push to `main` ([testing](docs/guide/testing.md#continuous-integration)) |
 | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` | Rules for coding agents and contributors |
 
 ## Documentation
@@ -82,7 +83,7 @@ describe what exists ([current implementation](docs/impl/current.md)), and
 | [docs/kn-api-user.md](docs/kn-api-user.md) | Admin access to the web UI, read-only `kn-exchange` user and API token |
 | [docs/guide/development.md](docs/guide/development.md) | Setup, layout, development mode, changing the scripts, releases |
 | [docs/guide/testing.md](docs/guide/testing.md) | Offline test suite, static checks, rules for integration tests |
-| [docs/release-notes/v2.1.0.md](docs/release-notes/v2.1.0.md) | Release notes of vl-itree 2.1.0 (web UI static files, containers run as the user who runs make, agent workflow) |
+| [docs/release-notes/v2.1.0.md](docs/release-notes/v2.1.0.md) | Release notes of vl-itree 2.1.0 (web UI static files, `make verify`, containers run as the user who runs make, restore drill, agent workflow and CI) |
 | [docs/release-notes/v2.0.0.md](docs/release-notes/v2.0.0.md) | Release notes of vl-itree 2.0.0 |
 
 ## Agent support
